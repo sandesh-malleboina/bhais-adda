@@ -98,6 +98,7 @@ try {
   const bob = await makeUser('bob')
   const carol = await makeUser('carol')
   const dave = await makeUser('dave')
+  const erin = await makeUser('erin')
 
   const addaA = await makeCommunity('AddaA', alice)
   const addaB = await makeCommunity('AddaB', bob)
@@ -111,6 +112,10 @@ try {
     starts_on: new Date().toISOString().slice(0, 10),
   })
   const bobsInvite = await makeInvite(addaB.id, bob)
+
+  // Erin is an ordinary member of Bob's community — the realistic attacker for
+  // privilege escalation, since she legitimately has rows to try to edit.
+  await db.from('memberships').insert({ community_id: addaB.id, user_id: erin.id, role: 'member' })
 
   const asAlice = await signedInClient(alice)
 
@@ -158,15 +163,63 @@ try {
     .insert({ community_id: addaB.id, user_id: alice.id, role: 'member' })
   check('cannot insert her own membership', Boolean(selfJoin.error), 'insert succeeded')
 
-  const promote = await asAlice
+  // An RLS-blocked UPDATE is a filter, not an error: PostgREST reports success
+  // having matched zero rows. So the only honest assertion is to read the row
+  // back with the service role and check nothing actually moved.
+  async function roleOf(communityId, userId) {
+    const { data } = await db
+      .from('memberships')
+      .select('role')
+      .eq('community_id', communityId)
+      .eq('user_id', userId)
+      .maybeSingle()
+    return data?.role ?? null
+  }
+
+  await asAlice
     .from('memberships')
-    .update({ role: 'leader' })
+    .update({ role: 'member' })
     .eq('community_id', addaB.id)
     .eq('user_id', bob.id)
   check(
-    'cannot promote herself in a community she is not in',
-    Boolean(promote.error) || promote.count === 0,
-    'update went through'
+    "a non-member cannot demote another community's leader",
+    (await roleOf(addaB.id, bob.id)) === 'leader',
+    `bob is now ${await roleOf(addaB.id, bob.id)}`
+  )
+
+  const asErin = await signedInClient(erin)
+
+  await asErin
+    .from('memberships')
+    .update({ role: 'leader' })
+    .eq('community_id', addaB.id)
+    .eq('user_id', erin.id)
+  check(
+    'a plain member cannot promote herself to leader',
+    (await roleOf(addaB.id, erin.id)) === 'member',
+    `erin is now ${await roleOf(addaB.id, erin.id)}`
+  )
+
+  await asErin
+    .from('memberships')
+    .delete()
+    .eq('community_id', addaB.id)
+    .eq('user_id', bob.id)
+  check(
+    'a plain member cannot kick anyone out',
+    (await roleOf(addaB.id, bob.id)) === 'leader',
+    'bob was removed'
+  )
+
+  const erinDeletesEvent = await asErin.from('events').delete().eq('author_id', bob.id)
+  const { count: bobsEvents } = await db
+    .from('events')
+    .select('id', { count: 'exact', head: true })
+    .eq('author_id', bob.id)
+  check(
+    "a plain member cannot delete someone else's plan",
+    bobsEvents === 1,
+    `${bobsEvents} of bob's events remain${erinDeletesEvent.error ? ' (errored)' : ''}`
   )
 
   const directRpc = await asAlice.rpc('redeem_invite', { p_token: bobsInvite, p_user: alice.id })
