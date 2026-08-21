@@ -1,80 +1,61 @@
-# Bhai's Adda
+# Bhai's Adda 🛺
 
-A private map of where the bhais stay, and a board for what we're planning next.
+A private, invite-only map of where your friends stay — plus a board for
+planning what to do next.
 
-There is **no sign-up**. A community leader sends you a link; opening that link is
-the only way in. Signing in with Google is not the same as joining — a signed-in
-stranger with no invite sees a dead end and nothing else.
-
-Three pages:
+**There is no sign-up.** A community leader sends you a personal invite link,
+and opening that link is the only way in. No directory, no search, no public
+profiles.
 
 | Page | What it does |
 | --- | --- |
-| `/` | The map. Everyone's home pin, their photo with an emoji badge on it, tap for their card and directions |
-| `/me` | Your name, photo, emoji, status, and the pin where you stay. Plus the addas you're in |
-| `/c/[slug]` | The board. Post a plan from a preset — 🎬 Movie, 🥾 Trek, ✈️ Trip, 🍜 Food, 🎪 Fest, 🏠 Home, 🚆 Train — vote it up or down, past plans move to Older |
+| **Map** (`/`) | Everyone's home pin — their photo with an emoji badge. Tap a pin for their card, status, and one-tap Google Maps directions |
+| **You** (`/me`) | Your name, photo, emoji, one-line status, and the pin where you stay |
+| **Plans** (`/c/[slug]`) | The community board. Post a plan from a preset — 🎬 Movie · 🥾 Trek · ✈️ Trip · 🍜 Food · 🎪 Fest · 🏠 Home · 🚆 Train — vote it up or down. Past plans move to Older |
 
-Runs entirely on free tiers: Vercel Hobby, Supabase Free, OpenStreetMap tiles,
-Nominatim search. No credit card, no API keys beyond Supabase's own, no AI calls.
+## Stack
 
-## Setup
+Next.js (App Router) + Tailwind v4 on Vercel · Supabase for Postgres, Google
+sign-in, and avatar storage · Leaflet with OpenStreetMap tiles. Runs entirely on
+free tiers: no credit card, no paid APIs, no AI calls. First-load JS stays light
+because Leaflet is lazy-loaded and there is no map SDK, no component library,
+and no analytics.
 
-**Follow [SETUP.md](SETUP.md)** — every click, with links already pointed at the
-project, and a note on which steps only you can do.
+## How the door works
 
-The short version: run `supabase/schema.sql` in the Supabase SQL editor, create a
-Google OAuth client and paste it into Supabase Auth, fill in `.env.local`, then:
+1. A **super admin** (email in `SUPER_ADMIN_EMAILS`) creates a community from
+   `/admin` and becomes its leader.
+2. A **leader** generates single-use invite links from the map. Each link is a
+   22-char random token, valid 7 days, revocable.
+3. Opening `/join/<token>` → Google sign-in → membership. That `POST /api/join`
+   route is the **only** privileged code path; everything else the browser does
+   goes straight to Postgres and is checked by Row Level Security.
+4. Signing in without an invite gets you a dead end, on purpose.
 
-```bash
-npm install
-npm run seed:admin    # makes SUPER_ADMIN_EMAILS a super admin
-npm run check:rls     # the security test — must pass before real addresses go in
-npm run dev
-```
+## Security model
 
-## Security
-
-Exact home coordinates for a whole city means RLS plus the invite gate *is* the
-security boundary, so it's tested rather than assumed:
+Exact home coordinates for a whole community means RLS **is** the product's
+security boundary, so it is tested, not assumed:
 
 ```bash
 npm run check:rls
 ```
 
-That spins up throwaway users and proves a member of one community cannot read
-another community's profiles, events, invites or member list; cannot insert their
-own membership; cannot call `redeem_invite` from the browser; and that reused,
-expired and revoked invites are all refused. It cleans up after itself. Run it
-after any change to `supabase/schema.sql`.
+Creates throwaway users and proves: cross-community reads return zero rows,
+membership cannot be forged or self-upgraded, plain members cannot kick or
+delete for others, and reused / expired / revoked invites are all refused.
+Run it after any change to `supabase/schema.sql`.
 
-## Shape of the code
+## Running your own
 
-```
-app/
-  page.tsx              map
-  me/page.tsx           profile + onboarding
-  c/[slug]/page.tsx     board
-  join/[token]/page.tsx the invite door
-  admin/page.tsx        create communities, manage leaders
-  api/join/route.ts     the ONLY privileged route
-components/             MapCanvas (raw Leaflet), PinPicker, cards, composer
-lib/                    supabase clients, hooks, event presets, geo helpers
-supabase/schema.sql     tables, RLS, triggers, storage, redeem_invite()
-scripts/                seed-admin, seed-demo, rls-check
+See [SETUP.md](SETUP.md) — Supabase project, Google OAuth client, env vars,
+Vercel. About 30 minutes, all free tiers.
+
+```bash
+npm install
+cp .env.example .env.local   # fill in your values
+npm run seed:admin
+npm run dev
 ```
 
-Notes on a few deliberate choices:
-
-- **Raw Leaflet, no react-leaflet.** ~43 KB gz, and marker HTML is built by hand
-  so the avatar-plus-emoji pin is exactly what we want. It is lazy-loaded, so it
-  costs nothing until the map renders.
-- **No Google Maps API.** It needs a billing-enabled account even inside the free
-  quota. Directions are a plain deep link instead, which opens the Google Maps app
-  on a phone.
-- **Vote counts are denormalised** onto `events` by a trigger, so a board is one
-  query rather than an aggregate the client has to assemble.
-- **Flatmates don't hide each other.** Pins at the same address are fanned out by
-  a few pixels; the stored coordinates and the directions link stay exact.
-- **Text only, escaped.** Event descriptions render as plain text, and the marker
-  HTML escapes every member-supplied string — a display name is otherwise a fine
-  place to hide a `<script>` tag.
+Design notes and the original product spec live in [docs/SPEC.md](docs/SPEC.md).

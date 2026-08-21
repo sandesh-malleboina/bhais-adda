@@ -1,6 +1,6 @@
 # Spec + Plan — invite-only community map with an events board
 
-Name: **Bhai's Adda** (finalised). Slug `bhais-adda`.
+Design document — written before the first line of code. Kept for the *why* behind the choices; setup lives in [../SETUP.md](../SETUP.md).
 
 ---
 
@@ -19,8 +19,6 @@ Scope decisions already made:
 - **Exact pins** — the marker sits where the member dropped it, no fuzzing.
 - **Super admin creates communities** — one email in an env var (yours). You create "Bengaluru", you become
   its leader, leaders invite members and can promote a member to co-leader. Leaders cannot create communities.
-- **Standalone project** — its own Supabase project, its own Google OAuth client, its own Vercel deploy.
-  Not wired to any hackathon infrastructure.
 
 One thing worth saying once: exact home coordinates for a city-sized community means the whole security
 boundary is Supabase RLS plus the invite gate. That is a real boundary and it is testable — hence the
@@ -309,82 +307,3 @@ Each phase ends somewhere demoable.
 
 Live location. Chat. Notifications or push. Photos or links in events. RSVP lists. Comments. Public profiles.
 Any way to discover or search for a community. A mobile app.
-
-## Hosting and cost
-
-**Everything is one Vercel deployment.** Next.js serves the UI *and* the single `/api/join` route from
-the same project — there is no separate frontend host, no separate backend, no container to run.
-One `git push`, one URL.
-
-| Thing | Where | Plan | Cost | The limit that actually matters |
-| --- | --- | --- | --- | --- |
-| UI + the one API route | Vercel | Hobby | ₹0, no card | 100 GB data transfer/mo, 1M edge requests, 100 deploys/day. **No overage billing** — it pauses instead of charging. Non-commercial personal use only, which a friends' map is |
-| Database, auth, avatar files | Supabase | Free | ₹0, no card | 500 MB DB, 500 MB file storage, 50k monthly active users, 2 active projects. **Pauses after 7 days with zero API requests** |
-| Map tiles | OpenStreetMap | — | ₹0 | Fair-use policy; we're far below it. No API key, no account |
-| Address search | Nominatim | — | ₹0 | 1 request/sec, needs a real User-Agent. Debounce the search box |
-| Directions | Google Maps deep link | — | ₹0 | None — it's just a URL, not the Maps API. No billing account needed |
-| Domain | `bhais-adda.vercel.app` | — | ₹0 | A custom domain is the only thing that would ever cost money, and it's optional |
-
-**Total: ₹0/month, no credit card anywhere.** No AI credits either — this app makes zero model calls.
-
-Two gotchas worth designing around now:
-
-1. **The 7-day Supabase pause.** A friends' app goes quiet for a week easily, and then the site is
-   dead until someone manually resumes the project. Fix: one Vercel Cron job hitting a trivial
-   `/api/ping` that does `select 1`. Hobby allows a daily cron, which is enough.
-2. **500 MB file storage** is ~20,000 avatars at 25 KB each. Not a real ceiling, but it *is* why the
-   DP gets canvas-resized to 256×256 on the client rather than uploaded raw.
-
----
-
-## Setup checklist (Sandesh does these)
-
-Order matters — Google needs the Supabase project reference.
-
-### 1. Supabase (~10 min)
-1. [supabase.com](https://supabase.com) → sign in with GitHub. Free plan, no card asked.
-2. **New project** → name `bhais-adda`, region **Mumbai / ap-south-1** (lowest latency from Bangalore).
-   Generate the DB password and save it in a password manager — it isn't shown again.
-3. Wait ~2 min for provisioning.
-4. **Settings → API**, copy three things: the Project URL, the `anon` public key, and the
-   `service_role` key. The `service_role` key bypasses every RLS policy — it goes in server env vars
-   only, never in browser code, never in git.
-5. If two projects already exist on the account, pause an old one — the free tier allows 2 active.
-
-### 2. Google sign-in (~15 min, no billing account needed)
-1. [console.cloud.google.com](https://console.cloud.google.com) → new project `bhais-adda`.
-2. **APIs & Services → OAuth consent screen** → User type **External**. App name "Bhai's Adda",
-   your email as both support and developer contact.
-3. Scopes: add **only** `openid`, `userinfo.email`, `userinfo.profile`. These are *non-sensitive*,
-   which is what keeps Google's verification review out of the picture entirely.
-4. **Publish the app** (move it out of Testing to Production). In Testing mode every friend must be
-   added by hand as a test user, capped at 100. Publishing removes the cap and — because the scopes
-   are non-sensitive — needs no Google review.
-5. **Credentials → Create credentials → OAuth client ID → Web application**:
-   - Authorised JavaScript origins: `http://localhost:3000`, later `https://bhais-adda.vercel.app`
-   - Authorised redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` — exactly, using
-     the ref from step 1. A single character off is the classic `redirect_uri_mismatch`.
-6. Copy the Client ID and Client secret.
-7. Back in Supabase → **Authentication → Providers → Google** → enable, paste both, save.
-8. Supabase → **Authentication → URL Configuration**: Site URL `http://localhost:3000`; redirect
-   allow list `http://localhost:3000/**` and `https://bhais-adda.vercel.app/**`.
-
-### 3. GitHub + Vercel (~5 min, once phase 1 runs locally)
-1. Create a **private** GitHub repo `bhais-adda` and push.
-2. [vercel.com](https://vercel.com) → sign in with GitHub → Import the repo → Hobby plan, no card.
-3. Paste the env vars below into Vercel → Settings → Environment Variables → deploy.
-
-### 4. Environment variables
-`.env.local` for development, the same set in Vercel for production:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=      # safe in the browser — RLS is the guard
-SUPABASE_SERVICE_ROLE_KEY=          # server only. Never prefix this NEXT_PUBLIC_
-SUPER_ADMIN_EMAILS=you@gmail.com    # seeds app_admins; you become the first leader
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
-
-### 5. Hand to Claude
-Write the values straight into `MAP_PROJ/.env.local` yourself rather than pasting secrets into chat,
-and say which Google address should be the super admin.

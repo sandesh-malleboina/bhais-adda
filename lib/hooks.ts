@@ -25,118 +25,142 @@ export function useSession() {
   return { session, user: session?.user ?? null, loading }
 }
 
+/**
+ * The loading flags in these hooks are DERIVED from "which user does the
+ * current data belong to", never set as a separate boolean. With a separate
+ * flag there is one render, right after the session arrives, where loading is
+ * still false from the no-user pass while the data is still null — and
+ * AppShell's redirect effect reads exactly that combination and bounces every
+ * navigation back to /me. That was a real, shipped bug; do not "simplify" this
+ * back to a plain useState(loading).
+ */
 export function useProfile(userId?: string | null) {
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const key = userId ?? null
+  const [state, setState] = useState<{
+    forUser: string | null | undefined
+    profile: Profile | null
+    error: string | null
+  }>({ forUser: undefined, profile: null, error: null })
 
   const reload = useCallback(async () => {
-    if (!userId) {
-      setProfile(null)
-      setLoading(false)
+    if (!key) {
+      setState({ forUser: null, profile: null, error: null })
       return
     }
-    // try/finally, so a thrown error can never leave the app on a spinner.
     try {
       const { data, error: err } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', userId)
+        .eq('id', key)
         .maybeSingle()
-      setError(err ? err.message : null)
-      setProfile((data as Profile | null) ?? null)
+      setState({
+        forUser: key,
+        profile: (data as Profile | null) ?? null,
+        error: err ? err.message : null,
+      })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your profile')
-    } finally {
-      setLoading(false)
+      setState({
+        forUser: key,
+        profile: null,
+        error: err instanceof Error ? err.message : 'Could not load your profile',
+      })
     }
-  }, [userId])
+  }, [key])
 
   useEffect(() => {
-    setLoading(true)
     void reload()
   }, [reload])
 
-  return { profile, loading, error, reload }
+  return {
+    profile: state.forUser === key ? state.profile : null,
+    loading: state.forUser !== key,
+    error: state.forUser === key ? state.error : null,
+    reload,
+  }
 }
 
 export function useMyCommunities(userId?: string | null) {
-  const [communities, setCommunities] = useState<MyCommunity[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const key = userId ?? null
+  const [state, setState] = useState<{
+    forUser: string | null | undefined
+    communities: MyCommunity[]
+    error: string | null
+  }>({ forUser: undefined, communities: [], error: null })
 
   const reload = useCallback(async () => {
-    if (!userId) {
-      setCommunities([])
-      setLoading(false)
+    if (!key) {
+      setState({ forUser: null, communities: [], error: null })
       return
     }
     try {
       const { data, error: err } = await supabase
         .from('memberships')
         .select('role, communities!inner(*)')
-        .eq('user_id', userId)
+        .eq('user_id', key)
 
-      setError(err ? err.message : null)
       const rows = (data ?? []) as unknown as {
         role: 'leader' | 'member'
         communities: MyCommunity
       }[]
-      setCommunities(
-        rows
+      setState({
+        forUser: key,
+        communities: rows
           .map((r) => ({ ...r.communities, role: r.role }))
-          .sort((a, b) => a.name.localeCompare(b.name))
-      )
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        error: err ? err.message : null,
+      })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your communities')
-    } finally {
-      setLoading(false)
+      setState({
+        forUser: key,
+        communities: [],
+        error: err instanceof Error ? err.message : 'Could not load your communities',
+      })
     }
-  }, [userId])
+  }, [key])
 
   useEffect(() => {
-    setLoading(true)
     void reload()
   }, [reload])
 
-  return { communities, loading, error, reload }
+  return {
+    communities: state.forUser === key ? state.communities : [],
+    loading: state.forUser !== key,
+    error: state.forUser === key ? state.error : null,
+    reload,
+  }
 }
 
-/**
- * True when the signed-in email sits in app_admins. RLS only ever returns your
- * own row, so a single row back means "yes".
- *
- * The `loading` flag matters: without it, callers read the initial `false` as
- * "not an admin" and slam a locked door in front of a real admin for as long as
- * the round trip takes.
- */
+/** True when the signed-in email sits in app_admins. RLS only ever returns your own row. */
 export function useIsAdmin(userId?: string | null) {
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const key = userId ?? null
+  // Same derived-loading pattern as useProfile — see the comment there.
+  const [state, setState] = useState<{ forUser: string | null | undefined; isAdmin: boolean }>({
+    forUser: undefined,
+    isAdmin: false,
+  })
 
   useEffect(() => {
-    if (!userId) {
-      setIsAdmin(false)
-      setLoading(false)
+    if (!key) {
+      setState({ forUser: null, isAdmin: false })
       return
     }
     let alive = true
-    setLoading(true)
     void supabase
       .from('app_admins')
       .select('email')
       .limit(1)
       .then(({ data }) => {
-        if (!alive) return
-        setIsAdmin((data?.length ?? 0) > 0)
-        setLoading(false)
+        if (alive) setState({ forUser: key, isAdmin: (data?.length ?? 0) > 0 })
       })
     return () => {
       alive = false
     }
-  }, [userId])
+  }, [key])
 
-  return { isAdmin, loading }
+  return {
+    isAdmin: state.forUser === key ? state.isAdmin : false,
+    loading: state.forUser !== key,
+  }
 }
 
 const LAST_COMMUNITY_KEY = 'adda.lastCommunity'
