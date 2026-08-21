@@ -67,12 +67,20 @@ single most common failure.
    - **Audience / User type:** **External**
    - **Developer contact:** your email
    - Save through to the end.
-5. Go to **Developer contact information** and put `owner@example.com` in
-   **Email addresses**. **Save.** This is a required field, and leaving it blank
-   is what produces *"Your app's OAuth configuration is incomplete."*
-6. **Stay in Testing. Do not try to publish.** See "Why not publish" below.
-   Instead, go to **Audience → Test users → Add users** and add the Gmail address
-   of every person you invite. Up to 100. Nobody outside that list can sign in.
+5. Go to **Developer contact information** and put your email in
+   **Email addresses**. **Save.** Leaving it blank is what produces
+   *"Your app's OAuth configuration is incomplete."*
+6. Publishing to **External / In production** is free and worth doing. Google
+   requires four things on the Branding page, and all four can live on the Vercel
+   subdomain:
+   - App name and support email (already done)
+   - **Application home page:** `https://bhais-adda.vercel.app`
+   - **Application privacy policy link:** `https://bhais-adda.vercel.app/privacy`
+   - **Authorized domains:** add `bhais-adda.vercel.app`
+
+   A `*.vercel.app` subdomain is a valid top private domain as far as Google is
+   concerned, so it is accepted. No custom domain, no cost. Then **Audience →
+   Publish app**.
 7. Go to **Clients** → **Create client**
    (**https://console.cloud.google.com/auth/clients**):
    - **Application type:** `Web application`
@@ -84,34 +92,25 @@ single most common failure.
      https://csnobfftddxvuykwdmyn.supabase.co/auth/v1/callback
      ```
    - **Create**
-8. A box pops up with **Client ID** and **Client secret**. Keep it open, or copy
-   both somewhere for the next step.
+8. Copy the **Client ID** and **Client secret** before closing the dialog — the
+   secret is shown only once.
 
-### Why not publish
+### The "100 sensitive scope logins" warning does not apply to us
 
-Publishing an External app requires a home page, a privacy policy and a terms
-URL, all on an **Authorized Domain**. Google validates those against the Public
-Suffix List, and `vercel.app` is on it — you do not own `vercel.app`, so Google
-will not accept it no matter what you put in the box. Publishing therefore needs
-a domain you actually own, which costs money.
+Google shows that line in the client-created dialog to everyone. The cap and the
+verification requirement attach to **sensitive and restricted** scopes — Gmail,
+Calendar, Drive contents and the like. This app asks for `openid`, `email` and
+`profile` only, which are **non-sensitive**: no verification, no user cap, no
+review, at any number of users.
 
-Testing mode has no such requirement, and it costs nothing. The only price is
-adding each friend's Gmail as a test user before they can sign in — which is one
-extra step next to the invite link you were already sending them by hand.
+Confirm it yourself in ten seconds: **Google Auth Platform → Data access**. The
+Sensitive scopes and Restricted scopes sections should both be empty. If they
+are, ignore the warning.
 
-Your session won't expire weekly, either: Google's 7-day testing-mode refresh
-token only governs Google's own tokens, and Supabase issues its own session after
-the one-time exchange.
-
-If you later want to open it up, buy a domain (about ₹900/year), point it at
-Vercel, register it as an Authorized Domain, and use these two pages that already
-exist and are live:
-
-- https://bhais-adda.vercel.app/privacy
-- https://bhais-adda.vercel.app/terms
-
-If you ever see the error `redirect_uri_mismatch`, it is always step 6's redirect
-URI. Compare it character by character with the line above.
+There is also nothing to trim. Supabase requests exactly those three scopes and
+the app adds none of its own — `signInWithGoogle` in `lib/supabase/browser.ts`
+passes no `scopes` option at all. `email` cannot be dropped anyway, since it is
+the identifier Supabase uses to key the account.
 
 ## 4 · Wire Google into Supabase (2 min)
 
