@@ -30,8 +30,8 @@ export default function SignInPage() {
   return (
     <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm text-center">
-        <div className="text-5xl">🏍️</div>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">where to ?</h1>
+        <div className="text-6xl">🚲</div>
+        <h1 className="mt-4 text-3xl font-extrabold uppercase tracking-widest">Where to ?</h1>
         <p className="mt-2 text-sm text-muted">
           A private map of where the bhais stay, and what we&apos;re planning next.
         </p>

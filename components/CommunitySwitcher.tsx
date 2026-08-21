@@ -13,7 +13,7 @@ export default function CommunitySwitcher({
 }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">Adda</span>
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">Community</span>
       {communities.length <= 1 ? (
         <span className="text-sm font-medium">{communities[0]?.name ?? '—'}</span>
       ) : (

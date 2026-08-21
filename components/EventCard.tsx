@@ -1,6 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { kindOf } from '@/lib/events'
+import { burstAt } from '@/lib/confetti'
 import QrCanvas from './QrCanvas'
 import {
   downloadIcs,
@@ -55,6 +56,7 @@ export default function EventCard({
   const [videoOpen, setVideoOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
   const [ghostPanel, setGhostPanel] = useState(false)
+  const comeBtn = useRef<HTMLButtonElement>(null)
 
   const meta = kindOf(event.kind)
   const time = prettyTime(event.starts_at)
@@ -67,9 +69,11 @@ export default function EventCard({
 
   async function come() {
     setComing(true)
+    const rect = comeBtn.current?.getBoundingClientRect()
     const failure = await onCome()
     setComing(false)
     if (failure) setComeError(failure)
+    else if (rect) burstAt(rect.left + rect.width / 2, rect.top + rect.height / 2)
     setConfirmingCome(false)
   }
 
@@ -84,14 +88,14 @@ export default function EventCard({
         <div className="flex w-10 shrink-0 flex-col items-center gap-1">
           <button onClick={() => onVote(1)} aria-label="Up"
             className={`rounded-md px-1.5 leading-none ${myVote === 1 ? 'text-up' : 'text-muted hover:text-ink'}`}>
-            ▲
+            <span key={`u${myVote}`} className={myVote === 1 ? 'arrow-pop inline-block' : 'inline-block'}>▲</span>
           </button>
           <span className={`text-sm font-semibold ${score > 0 ? 'text-up' : score < 0 ? 'text-down' : 'text-muted'}`}>
-            {score}
+            <span key={score} className="score-in">{score}</span>
           </span>
           <button onClick={() => onVote(-1)} aria-label="Down"
             className={`rounded-md px-1.5 leading-none ${myVote === -1 ? 'text-down' : 'text-muted hover:text-ink'}`}>
-            ▼
+            <span key={`d${myVote}`} className={myVote === -1 ? 'arrow-pop inline-block' : 'inline-block'}>▼</span>
           </button>
         </div>
 
@@ -105,7 +109,9 @@ export default function EventCard({
               {prettyDate(event.starts_on)}{time ? ` · ${time}` : ''}
             </span>
             {!past ? (
-              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+              <span className={`rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent ${
+                relativeDay(event.starts_on) === 'today' ? 'today-pulse' : ''
+              }`}>
                 {relativeDay(event.starts_on)}
               </span>
             ) : null}
@@ -228,7 +234,7 @@ export default function EventCard({
               ) : confirmingCome ? (
                 <span className="animate-rise inline-flex flex-wrap items-center gap-2 rounded-lg bg-paper px-3 py-2 text-xs">
                   <span>One-time — no backing out. No-shows get marked 👻.</span>
-                  <button onClick={come} disabled={coming}
+                  <button ref={comeBtn} onClick={come} disabled={coming}
                     className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-50">
                     {coming ? '…' : "I'm sure"}
                   </button>
@@ -270,7 +276,7 @@ export default function EventCard({
                   />
                   <Avatar profile={r} size={20} />
                   <span className="min-w-0 truncate">{r.display_name ?? 'Someone'}</span>
-                  {r.ghosted ? <span aria-hidden>👻</span> : null}
+                  {r.ghosted ? <span aria-hidden className="ghost-in">👻</span> : null}
                 </label>
               ))}
             </div>

@@ -9,7 +9,7 @@ import EventComposer, { type NewEvent } from '@/components/EventComposer'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
 import { useRefetchOnFocus } from '@/lib/hooks'
-import { hasPin, isThisWeekend, todayISO } from '@/lib/geo'
+import { hasPin, isThisWeekend, prettyDate, relativeDay, todayISO } from '@/lib/geo'
 import type { EventRow, Ghoster, Rsvp } from '@/lib/types'
 
 export default function BoardPage() {
@@ -219,19 +219,24 @@ function Board({ slug }: { slug: string | null }) {
       {ghosters.length > 0 ? <GhosterBoard ghosters={ghosters} /> : null}
 
       <div className="flex items-center gap-1 border-b border-line">
-        {(['upcoming', 'older'] as Tab[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${
-              tab === t
-                ? 'border-accent font-medium text-accent'
-                : 'border-transparent text-muted hover:text-ink'
-            }`}
-          >
-            {t === 'upcoming' ? `Upcoming (${upcoming.length})` : `Older (${older.length})`}
-          </button>
-        ))}
+        <span className="relative flex">
+          {(['upcoming', 'older'] as Tab[]).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`w-32 px-2 py-2 text-sm transition-colors ${
+                tab === t ? 'font-medium text-accent' : 'text-muted hover:text-ink'
+              }`}
+            >
+              {t === 'upcoming' ? `Upcoming (${upcoming.length})` : `Older (${older.length})`}
+            </button>
+          ))}
+          <span
+            aria-hidden
+            className="ink-bar absolute -bottom-px left-0 h-0.5 w-32 bg-accent"
+            style={{ transform: `translateX(${tab === 'older' ? '100%' : '0%'})` }}
+          />
+        </span>
         {tab === 'upcoming' ? (
           <span className="ml-auto flex items-center gap-1">
             <button
@@ -264,8 +269,17 @@ function Board({ slug }: { slug: string | null }) {
         </p>
       ) : (
         <div className="space-y-3">
-          {shown.map((event) =>
-            editing === event.id ? (
+          {shown.map((event, i) => {
+            const firstOfDay =
+              tab === 'upcoming' && sort === 'date' &&
+              (i === 0 || shown[i - 1].starts_on !== event.starts_on)
+            const header = firstOfDay ? (
+              <div key={`day-${event.starts_on}`} className="flex items-center gap-2 pt-1 text-[11px] uppercase tracking-widest text-muted">
+                <span>{prettyDate(event.starts_on)} · {relativeDay(event.starts_on)}</span>
+                <span className="h-px flex-1 bg-line" aria-hidden />
+              </div>
+            ) : null
+            const card = editing === event.id ? (
               <EventComposer
                 key={event.id}
                 initial={event}
@@ -273,8 +287,8 @@ function Board({ slug }: { slug: string | null }) {
                 onCancel={() => setEditing(null)}
               />
             ) : (
+              <div key={event.id} className="stagger-in" style={{ '--i': Math.min(i, 8) } as React.CSSProperties}>
               <EventCard
-                key={event.id}
                 event={event}
                 rsvps={rsvps[event.id] ?? []}
                 myVote={myVotes[event.id] ?? 0}
@@ -289,8 +303,10 @@ function Board({ slug }: { slug: string | null }) {
                 onCome={() => come(event.id)}
                 onGhostToggle={(u, g) => void ghostToggle(event.id, u, g)}
               />
+              </div>
             )
-          )}
+            return header ? [header, card] : card
+          })}
         </div>
       )}
 
@@ -307,7 +323,10 @@ function GhosterBoard({ ghosters }: { ghosters: Ghoster[] }) {
       <p className="text-xs text-muted">Said they&apos;re coming. Never showed.</p>
       <div className="mt-2 space-y-1.5">
         {ghosters.map((g, i) => (
-          <div key={g.user_id} className="flex items-center gap-2 text-sm">
+          <div
+            key={g.user_id}
+            className={`flex items-center gap-2 rounded-lg text-sm ${i === 0 ? 'gold-border px-2 py-1.5' : ''}`}
+          >
             <span className="w-5 text-center">{medals[i] ?? '·'}</span>
             <Avatar profile={g} size={22} />
             <span className="min-w-0 flex-1 truncate">{g.display_name ?? 'Someone'}</span>

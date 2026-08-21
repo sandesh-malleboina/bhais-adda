@@ -30,7 +30,7 @@ function escapeHtml(value: string): string {
  * so it all goes through escapeHtml — a display name is a perfectly good place
  * to hide a <script> tag otherwise.
  */
-function pinHtml(member: CommunityMember, isMe: boolean): string {
+function pinHtml(member: CommunityMember, isMe: boolean, dropIndex: number): string {
   const name = escapeHtml(member.display_name)
   const away = member.away_until && isTodayOrLater(member.away_until)
   const inner = member.avatar_url
@@ -39,7 +39,8 @@ function pinHtml(member: CommunityMember, isMe: boolean): string {
   const badge = member.emoji
     ? `<span class="adda-pin-emoji">${escapeHtml(member.emoji)}</span>`
     : ''
-  return `<div class="adda-pin${isMe ? ' is-me' : ''}${away ? ' is-away' : ''}" title="${name}${away ? ' (away)' : ''}">${inner}${badge}</div>`
+  const drop = dropIndex >= 0 ? ` adda-drop" style="--i:${Math.min(dropIndex, 12)}` : ''
+  return `<div class="adda-pin${isMe ? ' is-me' : ''}${drop}${away ? ' is-away' : ''}" title="${name}${away ? ' (away)' : ''}">${inner}${badge}</div>`
 }
 
 export default function MapCanvas({
@@ -56,6 +57,8 @@ export default function MapCanvas({
   const layer = useRef<L.LayerGroup | null>(null)
   const markers = useRef(new Map<string, L.Marker>())
   const fittedFor = useRef<string | null>(null)
+  // Pins drop in once per community, not on every silent roster refresh.
+  const droppedFor = useRef<string | null>(null)
   // frame() is called both from the marker effect and from the resize observer,
   // so the current pin set has to be reachable from outside React's closure.
   const pinnedRef = useRef<{ lat: number; lng: number }[]>([])
@@ -172,13 +175,15 @@ export default function MapCanvas({
 
     const pinned = members.filter(hasPin)
     const offsets = fanOutOffsets(pinned)
+    const dropThem = droppedFor.current !== fitKey && pinned.length > 0
+    if (dropThem) droppedFor.current = fitKey
 
     pinned.forEach((member, index) => {
       const [dx, dy] = offsets.get(index) ?? [0, 0]
       const marker = L.marker([member.lat as number, member.lng as number], {
         icon: L.divIcon({
           className: '',
-          html: pinHtml(member, member.user_id === meId),
+          html: pinHtml(member, member.user_id === meId, dropThem ? index : -1),
           iconSize: [44, 44],
           // Shifting the anchor moves the icon only; the latlng stays exact.
           iconAnchor: [22 - dx, 22 - dy],

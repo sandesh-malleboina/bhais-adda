@@ -155,16 +155,15 @@ function NavBar({
     ...(boardSlug
       ? [{ href: `/c/${boardSlug}`, label: 'Plans', match: (p: string) => p.startsWith('/c/') }]
       : []),
-    { href: '/me', label: 'You', match: (p: string) => p === '/me' },
     ...(isAdmin ? [{ href: '/admin', label: 'Admin', match: (p: string) => p === '/admin' }] : []),
   ]
 
   return (
     <header className="sticky top-0 z-[600] border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-3">
-        <Link href="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
-          <span aria-hidden className="text-lg">🏍️</span>
-          <span className="hidden sm:inline">where to ?</span>
+        <Link href="/" className="mr-2 flex items-center gap-1.5">
+          <span aria-hidden className="text-[22px] leading-none">🚲</span>
+          <span className="text-[15px] font-extrabold uppercase tracking-widest">Where to ?</span>
         </Link>
         <nav className="hidden flex-1 items-center gap-1 sm:flex">
           {tabs.map((t) => (
@@ -182,7 +181,13 @@ function NavBar({
           ))}
         </nav>
         <span className="flex-1 sm:hidden" />
-        <Link href="/me" aria-label="Your profile" className="shrink-0">
+        <Link
+          href="/me"
+          aria-label="Your profile"
+          className={`shrink-0 rounded-full transition-shadow ${
+            pathname === '/me' ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
+          }`}
+        >
           <Avatar profile={profile} size={32} />
         </Link>
       </div>
@@ -206,7 +211,6 @@ function BottomNav({
     ...(boardSlug
       ? [{ href: `/c/${boardSlug}`, label: 'Plans', icon: '📋', active: pathname.startsWith('/c/') }]
       : []),
-    { href: '/me', label: 'You', icon: '🙂', active: pathname === '/me' },
     ...(isAdmin
       ? [{ href: '/admin', label: 'Admin', icon: '🔑', active: pathname === '/admin' }]
       : []),

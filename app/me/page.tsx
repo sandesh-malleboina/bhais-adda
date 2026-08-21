@@ -58,6 +58,19 @@ function MeView() {
     setAwayUntil(profile?.away_until ?? '')
   }, [profile, googleName, googlePhoto])
 
+  // The Save button is alive only while something actually differs from what's
+  // stored — grey before you touch anything, grey again the moment it's saved.
+  const dirty = isOnboarding
+    ? name.trim().length > 0
+    : name.trim() !== (profile?.display_name ?? '') ||
+      avatar !== (profile?.avatar_url ?? null) ||
+      emoji !== (profile?.emoji ?? null) ||
+      status.trim() !== (profile?.status ?? '') ||
+      lat !== (profile?.lat ?? null) ||
+      lng !== (profile?.lng ?? null) ||
+      area.trim() !== (profile?.area_label ?? '') ||
+      awayUntil !== (profile?.away_until ?? '')
+
   const fallbackCenter = useMemo<[number, number]>(() => {
     const first = communities[0]
     return first ? [first.center_lat, first.center_lng] : [12.9716, 77.5946]
@@ -284,12 +297,16 @@ function MeView() {
       <div className="flex items-center gap-3">
         <button
           onClick={save}
-          disabled={saving}
-          className="rounded-full bg-accent px-5 py-2.5 font-medium text-white hover:opacity-90 disabled:opacity-50"
+          disabled={saving || !dirty}
+          className={`rounded-full px-5 py-2.5 font-medium transition-colors ${
+            dirty && !saving
+              ? 'bg-accent text-white hover:opacity-90'
+              : 'cursor-not-allowed bg-line text-muted'
+          }`}
         >
-          {saving ? 'Saving…' : isOnboarding ? 'Done, take me to the map' : 'Save'}
+          {saving ? 'Saving…' : isOnboarding ? 'Done, take me to the map' : dirty ? 'Save' : 'Saved'}
         </button>
-        {saved ? <span className="text-sm text-up">Saved</span> : null}
+        {saved ? <span className="text-sm text-up">Saved ✓</span> : null}
       </div>
 
       <section className="space-y-2">
