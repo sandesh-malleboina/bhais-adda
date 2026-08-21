@@ -80,21 +80,41 @@ export function useMyCommunities(userId?: string | null) {
   return { communities, loading, reload }
 }
 
-/** True when the signed-in email sits in app_admins. RLS only ever returns your own row. */
+/**
+ * True when the signed-in email sits in app_admins. RLS only ever returns your
+ * own row, so a single row back means "yes".
+ *
+ * The `loading` flag matters: without it, callers read the initial `false` as
+ * "not an admin" and slam a locked door in front of a real admin for as long as
+ * the round trip takes.
+ */
 export function useIsAdmin(userId?: string | null) {
   const [isAdmin, setIsAdmin] = useState(false)
+  const [loading, setLoading] = useState(true)
+
   useEffect(() => {
     if (!userId) {
       setIsAdmin(false)
+      setLoading(false)
       return
     }
+    let alive = true
+    setLoading(true)
     void supabase
       .from('app_admins')
       .select('email')
       .limit(1)
-      .then(({ data }) => setIsAdmin((data?.length ?? 0) > 0))
+      .then(({ data }) => {
+        if (!alive) return
+        setIsAdmin((data?.length ?? 0) > 0)
+        setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
   }, [userId])
-  return isAdmin
+
+  return { isAdmin, loading }
 }
 
 const LAST_COMMUNITY_KEY = 'adda.lastCommunity'

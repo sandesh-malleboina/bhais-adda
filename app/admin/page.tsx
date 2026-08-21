@@ -25,7 +25,15 @@ export default function AdminPage() {
 }
 
 function AdminView() {
-  const { userId, isAdmin, communities, reloadCommunities } = useAdda()
+  const { userId, email, isAdmin, adminLoading, communities, reloadCommunities } = useAdda()
+
+  if (adminLoading) {
+    return (
+      <div className="grid place-items-center py-24">
+        <Spinner label="Checking your access…" />
+      </div>
+    )
+  }
 
   if (!isAdmin) {
     return (
@@ -33,7 +41,9 @@ function AdminView() {
         <div className="text-5xl">🔒</div>
         <h1 className="mt-4 text-lg font-semibold">Not your door</h1>
         <p className="mt-2 text-sm text-muted">
-          Only a super admin can create communities. Your email isn&apos;t on that list.
+          Only a super admin can create communities, and{' '}
+          <span className="font-medium text-ink">{email}</span> isn&apos;t on that list. If that&apos;s
+          the wrong account, sign out and use the one in <code>SUPER_ADMIN_EMAILS</code>.
         </p>
       </div>
     )

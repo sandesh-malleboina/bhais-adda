@@ -58,7 +58,15 @@ export default function AvatarUpload({
       const path = `${userId}.jpg`
       const { error: upErr } = await supabase.storage
         .from('avatars')
-        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
+        // A year-long cache is safe because the URL we store carries a ?v=
+        // stamp, so replacing your photo produces a different URL. Without this
+        // the default is one hour, and avatars become the single biggest
+        // consumer of the Supabase free egress allowance.
+        .upload(path, blob, {
+          upsert: true,
+          contentType: 'image/jpeg',
+          cacheControl: '31536000',
+        })
       if (upErr) throw upErr
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
       // Cache-bust so a replaced picture shows up immediately.

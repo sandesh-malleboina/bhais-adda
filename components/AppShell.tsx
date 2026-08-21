@@ -23,6 +23,7 @@ type Adda = {
   profile: Profile | null
   communities: MyCommunity[]
   isAdmin: boolean
+  adminLoading: boolean
   /** Shared by the map and the board so switching in one place sticks in the other. */
   selected: MyCommunity | null
   selectSlug: (slug: string) => void
@@ -58,7 +59,7 @@ export default function AppShell({
   const { user, loading } = useSession()
   const { profile, loading: profileLoading, reload: reloadProfile } = useProfile(user?.id)
   const { communities, loading: commLoading, reload: reloadCommunities } = useMyCommunities(user?.id)
-  const isAdmin = useIsAdmin(user?.id)
+  const { isAdmin, loading: adminLoading } = useIsAdmin(user?.id)
   const [slug, setSlug] = useState<string | null>(null)
 
   // Resolve which community is active: the page's own slug wins, then ?c=,
@@ -101,6 +102,7 @@ export default function AppShell({
     profile,
     communities,
     isAdmin,
+    adminLoading,
     selected: communities.find((c) => c.slug === slug) ?? communities[0] ?? null,
     selectSlug,
     reloadProfile,
