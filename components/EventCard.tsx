@@ -155,9 +155,10 @@ export default function EventCard({
                 <button
                   onClick={() => downloadIcs(`${event.title.slice(0, 30)}.ics`, icsFor(event))}
                   className={chip}
-                  title="Drops this plan into your calendar"
+                  title="Add to your calendar"
+                  aria-label="Add to your calendar"
                 >
-                  🗓️ Calendar
+                  🗓️
                 </button>
               ) : null}
             </div>

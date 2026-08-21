@@ -240,3 +240,14 @@ button:active { transform: scale(0.97); }
   .today-pulse { animation: none; }
   .ink-bar { transition: none; }
 }
+
+/* 7 · skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-line) 25%, var(--color-paper) 50%, var(--color-line) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: var(--color-line); }
+}

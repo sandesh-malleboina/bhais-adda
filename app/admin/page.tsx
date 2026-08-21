@@ -102,10 +102,16 @@ function FeatureRequests() {
     })()
   }, [])
 
-  if (rows.length === 0) return null
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium">💡 Feature requests from members</h2>
+      <h2 className="text-sm font-medium">
+        💡 Feature requests from members{rows.length ? ` (${rows.length})` : ''}
+      </h2>
+      {rows.length === 0 ? (
+        <p className="rounded-card border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+          Nothing yet. Members send these from the box at the bottom of their Plans page.
+        </p>
+      ) : null}
       {rows.map((r) => (
         <div key={r.id} className="rounded-card border border-line bg-surface p-3 text-sm">
           <p className="whitespace-pre-wrap">{r.body}</p>

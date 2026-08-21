@@ -7,6 +7,7 @@ import CommunitySwitcher from '@/components/CommunitySwitcher'
 import EventCard from '@/components/EventCard'
 import EventComposer, { type NewEvent } from '@/components/EventComposer'
 import { Spinner } from '@/components/Spinner'
+import { CardSkeletons } from '@/components/Skeleton'
 import { supabase } from '@/lib/supabase/browser'
 import { useRefetchOnFocus } from '@/lib/hooks'
 import { hasPin, isThisWeekend, prettyDate, relativeDay, todayISO } from '@/lib/geo'
@@ -258,9 +259,7 @@ function Board({ slug }: { slug: string | null }) {
       </div>
 
       {loading ? (
-        <div className="py-8">
-          <Spinner label="Loading plans…" />
-        </div>
+        <CardSkeletons />
       ) : shown.length === 0 ? (
         <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
           {tab === 'upcoming'
