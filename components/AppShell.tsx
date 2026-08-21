@@ -164,7 +164,7 @@ function NavBar({
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-3">
         <Link href="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
           <span aria-hidden className="text-lg">🏍️</span>
-          <span className="hidden sm:inline">Bhai&apos;s Adda</span>
+          <span className="hidden sm:inline">where to ?</span>
         </Link>
         <nav className="hidden flex-1 items-center gap-1 sm:flex">
           {tabs.map((t) => (
@@ -274,7 +274,7 @@ function NoInviteYet({ email }: { email: string }) {
       <div className="text-5xl">🚪</div>
       <h1 className="text-xl font-semibold">You&apos;re signed in, but nobody has invited you yet</h1>
       <p className="text-sm text-muted">
-        Bhai&apos;s Adda has no sign-up. A community leader has to send you a personal invite link, and
+        where to ? has no sign-up. A community leader has to send you a personal invite link, and
         opening that link is the only way in. Ask whoever told you about this for their link.
       </p>
       <p className="text-xs text-muted">

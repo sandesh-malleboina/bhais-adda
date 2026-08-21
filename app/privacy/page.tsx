@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import LegalPage, { H2 } from '@/components/LegalPage'
 
-export const metadata: Metadata = { title: "Privacy — Bhai's Adda" }
+export const metadata: Metadata = { title: "Privacy — where to ?" }
 
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy" updated="August 2026">
       <p>
-        Bhai&apos;s Adda is a private, invite-only map run by one person for a group of friends. It
+        where to ? is a private, invite-only map run by one person for a group of friends. It
         is not a business, it shows no ads, and none of your information is sold, shared or handed
         to anyone for marketing. This page describes exactly what the app stores, because the
         honest answer is short.

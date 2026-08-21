@@ -1,4 +1,4 @@
-# Running your own Bhai's Adda
+# Running your own where to ?
 
 Everything below is free-tier — no credit card anywhere. ~30 minutes.
 

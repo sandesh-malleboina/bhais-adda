@@ -390,6 +390,58 @@ try {
     `saw ${fbAsAlice.data?.length ?? 0} rows`
   )
 
+  console.log('\nLeadership (one leader, atomic transfers, guarded exits):')
+
+  async function leaderOf(communityId) {
+    const { data } = await db
+      .from('memberships')
+      .select('user_id')
+      .eq('community_id', communityId)
+      .eq('role', 'leader')
+    return (data ?? []).map((r) => r.user_id)
+  }
+
+  const grab = await asErin2.rpc('transfer_leadership', {
+    p_community: addaB.id,
+    p_new_leader: erin.id,
+  })
+  check(
+    'a plain member cannot grab leadership',
+    grab.data?.ok !== true && (await leaderOf(addaB.id))[0] === bob.id,
+    JSON.stringify(grab.data ?? grab.error?.message)
+  )
+
+  const twoLeaders = await db
+    .from('memberships')
+    .update({ role: 'leader' })
+    .eq('community_id', addaB.id)
+    .eq('user_id', erin.id)
+  check(
+    'even the service role cannot create a second leader (unique index)',
+    Boolean(twoLeaders.error),
+    'second leader row accepted'
+  )
+
+  const asBob2 = await signedInClient(bob)
+  const guardedLeave = await asBob2.rpc('leave_community', { p_community: addaB.id })
+  check(
+    'a leader with members cannot just walk out',
+    guardedLeave.data?.ok === false && guardedLeave.data?.reason === 'transfer_first',
+    JSON.stringify(guardedLeave.data)
+  )
+
+  const handover = await asBob2.rpc('transfer_leadership', {
+    p_community: addaB.id,
+    p_new_leader: erin.id,
+    p_leave: false,
+  })
+  const leadersNow = await leaderOf(addaB.id)
+  check(
+    'the leader can hand over — atomically, still exactly one leader',
+    handover.data?.ok === true && leadersNow.length === 1 && leadersNow[0] === erin.id,
+    JSON.stringify({ handover: handover.data, leadersNow })
+  )
+
   console.log('\nAfter joining, Bob’s community becomes visible (the happy path still works):')
   const afterJoin = await asAlice.from('events').select('id, title')
   check(

@@ -12,21 +12,22 @@
     "check:rls": "node scripts/rls-check.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.111.0",
+    "leaflet": "^1.9.4",
     "next": "^16.2.12",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "@supabase/supabase-js": "^2.111.0",
-    "leaflet": "^1.9.4",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/leaflet": "^1.9.20",
     "@types/node": "^26.1.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
-    "@types/leaflet": "^1.9.20",
+    "postcss": "^8.5.25",
     "tailwindcss": "^4.3.3",
-    "@tailwindcss/postcss": "^4.3.3",
-    "postcss": "^8.5.25"
+    "typescript": "^5.7.0"
   }
 }

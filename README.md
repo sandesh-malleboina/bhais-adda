@@ -1,4 +1,4 @@
-# Bhai's Adda 🛺
+# where to ? 🏍️
 
 A private, invite-only map of where your friends stay — plus a board for
 planning what to do next.

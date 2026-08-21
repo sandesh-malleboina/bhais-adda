@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { kindOf } from '@/lib/events'
+import QrCanvas from './QrCanvas'
 import {
   downloadIcs,
   icsFor,
@@ -9,6 +10,7 @@ import {
   prettyDate,
   prettyTime,
   relativeDay,
+  spotifyEmbed,
   venueSearchUrl,
   youtubeEmbedUrl,
   youtubeId,
@@ -51,6 +53,7 @@ export default function EventCard({
   const [comeError, setComeError] = useState<string | null>(null)
   const [journeyOpen, setJourneyOpen] = useState(false)
   const [videoOpen, setVideoOpen] = useState(false)
+  const [payOpen, setPayOpen] = useState(false)
   const [ghostPanel, setGhostPanel] = useState(false)
 
   const meta = kindOf(event.kind)
@@ -58,6 +61,7 @@ export default function EventCard({
   const score = event.ups - event.downs
   const iAmComing = rsvps.some((r) => r.user_id === meId)
   const ytId = event.link ? youtubeId(event.link) : null
+  const spotify = !ytId && event.link ? spotifyEmbed(event.link) : null
   const isAuthor = event.author_id === meId
   const ghosts = rsvps.filter((r) => r.ghosted)
 
@@ -121,9 +125,9 @@ export default function EventCard({
                 </button>
               ) : null}
               {event.link && isSafeLink(event.link) ? (
-                ytId ? (
+                ytId || spotify ? (
                   <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
-                    ▶️ Video {videoOpen ? '▴' : '▾'}
+                    {ytId ? '▶️ Video' : '🎵 Music'} {videoOpen ? '▴' : '▾'}
                   </button>
                 ) : (
                   <a href={event.link} target="_blank" rel="noreferrer noopener" className={chip}>
@@ -132,9 +136,9 @@ export default function EventCard({
                 )
               ) : null}
               {event.pay_link && isSafeLink(event.pay_link, true) ? (
-                <a href={event.pay_link} target="_blank" rel="noreferrer noopener" className={chip}>
-                  💸 Settle up
-                </a>
+                <button onClick={() => setPayOpen((v) => !v)} className={chip}>
+                  💸 Settle up {payOpen ? '▴' : '▾'}
+                </button>
               ) : null}
               {event.photos_link && isSafeLink(event.photos_link) ? (
                 <a href={event.photos_link} target="_blank" rel="noreferrer noopener" className={chip}>
@@ -163,6 +167,34 @@ export default function EventCard({
                 allow="accelerometer; encrypted-media; picture-in-picture"
                 allowFullScreen
               />
+            </div>
+          ) : null}
+
+          {videoOpen && spotify ? (
+            <div className="animate-rise mt-2 overflow-hidden rounded-xl">
+              <iframe
+                src={spotify.src}
+                title="Music"
+                className="w-full border-0"
+                style={{ height: spotify.tall ? 352 : 152 }}
+                loading="lazy"
+                allow="encrypted-media"
+              />
+            </div>
+          ) : null}
+
+          {payOpen && event.pay_link ? (
+            <div className="animate-rise mt-2 flex flex-col items-center gap-2 rounded-lg border border-line bg-surface p-3">
+              <QrCanvas value={event.pay_link} />
+              <p className="text-xs text-muted">Scan to pay, or</p>
+              <a
+                href={event.pay_link}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white"
+              >
+                Open payment link
+              </a>
             </div>
           ) : null}
 

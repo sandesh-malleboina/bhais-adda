@@ -13,7 +13,7 @@ export default function LegalPage({
   return (
     <div className="mx-auto max-w-2xl px-5 py-10">
       <Link href="/signin" className="text-sm text-accent hover:underline">
-        ← Bhai&apos;s Adda
+        ← where to ?
       </Link>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-1 text-xs text-muted">Last updated {updated}</p>

@@ -180,9 +180,9 @@ export function icsFor(event: {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Bhais Adda//EN',
+    'PRODID:-//where to//EN',
     'BEGIN:VEVENT',
-    `UID:${event.id}@bhais-adda`,
+    `UID:${event.id}@whereto`,
     when,
     `SUMMARY:${esc(event.title)}`,
     event.venue ? `LOCATION:${esc(event.venue)}` : '',
@@ -200,4 +200,16 @@ export function downloadIcs(filename: string, content: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
+}
+
+/** Spotify track/album/playlist link → embed info, else null. */
+export function spotifyEmbed(url: string): { src: string; tall: boolean } | null {
+  const m = url.match(
+    /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/
+  )
+  if (!m) return null
+  return {
+    src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`,
+    tall: m[1] !== 'track' && m[1] !== 'episode',
+  }
 }

@@ -1,6 +1,6 @@
 {
-  "name": "Bhai's Adda",
-  "short_name": "Adda",
+  "name": "where to ?",
+  "short_name": "where to?",
   "description": "A private map of where the bhais stay, and what we're planning next.",
   "start_url": "/",
   "display": "standalone",

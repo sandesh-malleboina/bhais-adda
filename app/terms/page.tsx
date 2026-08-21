@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import LegalPage, { H2 } from '@/components/LegalPage'
 
-export const metadata: Metadata = { title: "Terms — Bhai's Adda" }
+export const metadata: Metadata = { title: "Terms — where to ?" }
 
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of use" updated="August 2026">
       <p>
-        Bhai&apos;s Adda is a free, private tool shared between friends. Nobody pays for it and
+        where to ? is a free, private tool shared between friends. Nobody pays for it and
         nobody makes money from it. These terms are short because the arrangement is simple.
       </p>
 
