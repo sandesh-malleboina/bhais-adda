@@ -1,0 +1,253 @@
+'use client'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { isConfigured, supabase } from '@/lib/supabase/browser'
+import {
+  recallCommunity,
+  rememberCommunity,
+  useIsAdmin,
+  useMyCommunities,
+  useProfile,
+  useSession,
+} from '@/lib/hooks'
+import type { MyCommunity, Profile } from '@/lib/types'
+import { FullPage } from './Spinner'
+
+type Adda = {
+  userId: string
+  email: string
+  /** Straight from the Google account, used to prefill onboarding. */
+  googleName: string | null
+  googlePhoto: string | null
+  profile: Profile | null
+  communities: MyCommunity[]
+  isAdmin: boolean
+  /** Shared by the map and the board so switching in one place sticks in the other. */
+  selected: MyCommunity | null
+  selectSlug: (slug: string) => void
+  reloadProfile: () => Promise<void>
+  reloadCommunities: () => Promise<void>
+}
+
+const AddaContext = createContext<Adda | null>(null)
+
+export function useAdda(): Adda {
+  const ctx = useContext(AddaContext)
+  if (!ctx) throw new Error('useAdda must be used inside <AppShell>')
+  return ctx
+}
+
+type Props = {
+  children: React.ReactNode
+  /** /me needs to render before a profile exists, so it opts out of the redirect. */
+  allowNoProfile?: boolean
+  /** Pages that still make sense with zero memberships opt out of the dead end. */
+  allowNoCommunity?: boolean
+  activeSlug?: string | null
+}
+
+export default function AppShell({
+  children,
+  allowNoProfile = false,
+  allowNoCommunity = false,
+  activeSlug = null,
+}: Props) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const { user, loading } = useSession()
+  const { profile, loading: profileLoading, reload: reloadProfile } = useProfile(user?.id)
+  const { communities, loading: commLoading, reload: reloadCommunities } = useMyCommunities(user?.id)
+  const isAdmin = useIsAdmin(user?.id)
+  const [slug, setSlug] = useState<string | null>(null)
+
+  // Resolve which community is active: the page's own slug wins, then ?c=,
+  // then whatever was used last, then simply the first one.
+  useEffect(() => {
+    if (communities.length === 0) return
+    const known = (candidate: string | null) =>
+      candidate && communities.some((c) => c.slug === candidate) ? candidate : null
+    const fromUrl = known(new URLSearchParams(window.location.search).get('c'))
+    const pick =
+      known(activeSlug) ?? fromUrl ?? known(recallCommunity()) ?? communities[0].slug
+    setSlug(pick)
+  }, [communities, activeSlug])
+
+  const selectSlug = useCallback((next: string) => {
+    setSlug(next)
+    rememberCommunity(next)
+  }, [])
+
+  useEffect(() => {
+    if (loading || user) return
+    router.replace(`/signin?next=${encodeURIComponent(pathname)}`)
+  }, [loading, user, router, pathname])
+
+  useEffect(() => {
+    if (loading || profileLoading || !user || allowNoProfile) return
+    if (!profile) router.replace('/me?onboarding=1')
+  }, [loading, profileLoading, user, profile, allowNoProfile, router])
+
+  if (!isConfigured) return <SetupNotice />
+  if (loading || !user) return <FullPage label="Checking your sign-in…" />
+  if (profileLoading || commLoading) return <FullPage label="Loading your adda…" />
+  if (!profile && !allowNoProfile) return <FullPage label="Taking you to your profile…" />
+
+  const ctx: Adda = {
+    userId: user.id,
+    email: user.email ?? '',
+    googleName: (user.user_metadata?.full_name as string | undefined) ?? null,
+    googlePhoto: (user.user_metadata?.avatar_url as string | undefined) ?? null,
+    profile,
+    communities,
+    isAdmin,
+    selected: communities.find((c) => c.slug === slug) ?? communities[0] ?? null,
+    selectSlug,
+    reloadProfile,
+    reloadCommunities,
+  }
+
+  const noCommunities = communities.length === 0
+
+  return (
+    <AddaContext.Provider value={ctx}>
+      <div className="flex min-h-dvh flex-col">
+        <NavBar profile={profile} communities={communities} activeSlug={slug} isAdmin={isAdmin} />
+        <main className="flex-1">
+          {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
+        </main>
+      </div>
+    </AddaContext.Provider>
+  )
+}
+
+function NavBar({
+  profile,
+  communities,
+  activeSlug,
+  isAdmin,
+}: {
+  profile: Profile | null
+  communities: MyCommunity[]
+  activeSlug: string | null
+  isAdmin: boolean
+}) {
+  const pathname = usePathname()
+  const boardSlug = activeSlug ?? communities[0]?.slug ?? null
+  const tabs: { href: string; label: string; match: (p: string) => boolean }[] = [
+    { href: '/', label: 'Map', match: (p: string) => p === '/' },
+    ...(boardSlug
+      ? [{ href: `/c/${boardSlug}`, label: 'Plans', match: (p: string) => p.startsWith('/c/') }]
+      : []),
+    { href: '/me', label: 'You', match: (p: string) => p === '/me' },
+    ...(isAdmin ? [{ href: '/admin', label: 'Admin', match: (p: string) => p === '/admin' }] : []),
+  ]
+
+  return (
+    <header className="sticky top-0 z-[600] border-b border-line bg-surface/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-3">
+        <Link href="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
+          <span aria-hidden className="text-lg">🛺</span>
+          <span className="hidden sm:inline">Bhai&apos;s Adda</span>
+        </Link>
+        <nav className="flex flex-1 items-center gap-1">
+          {tabs.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              className={`rounded-full px-3 py-1.5 text-sm transition ${
+                t.match(pathname)
+                  ? 'bg-accent-soft font-medium text-accent'
+                  : 'text-muted hover:bg-paper hover:text-ink'
+              }`}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <Link href="/me" aria-label="Your profile" className="shrink-0">
+          <Avatar profile={profile} size={32} />
+        </Link>
+      </div>
+    </header>
+  )
+}
+
+export function Avatar({
+  profile,
+  size = 40,
+}: {
+  profile: { display_name?: string | null; avatar_url?: string | null } | null
+  size?: number
+}) {
+  const initial = (profile?.display_name ?? '?').trim().charAt(0).toUpperCase() || '?'
+  if (profile?.avatar_url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={profile.avatar_url}
+        alt=""
+        width={size}
+        height={size}
+        className="rounded-full border border-line object-cover"
+        style={{ width: size, height: size }}
+      />
+    )
+  }
+  return (
+    <span
+      className="grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent"
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
+    >
+      {initial}
+    </span>
+  )
+}
+
+function NoInviteYet({ email }: { email: string }) {
+  return (
+    <div className="mx-auto grid max-w-md gap-4 px-6 py-20 text-center">
+      <div className="text-5xl">🚪</div>
+      <h1 className="text-xl font-semibold">You&apos;re signed in, but nobody has invited you yet</h1>
+      <p className="text-sm text-muted">
+        Bhai&apos;s Adda has no sign-up. A community leader has to send you a personal invite link, and
+        opening that link is the only way in. Ask whoever told you about this for their link.
+      </p>
+      <p className="text-xs text-muted">
+        Signed in as {email}.{' '}
+        <button
+          className="underline hover:text-ink"
+          onClick={async () => {
+            await supabase.auth.signOut()
+            window.location.href = '/signin'
+          }}
+        >
+          Sign out
+        </button>
+      </p>
+    </div>
+  )
+}
+
+function SetupNotice() {
+  return (
+    <div className="mx-auto max-w-lg px-6 py-16">
+      <h1 className="text-lg font-semibold">Almost there — Supabase isn&apos;t wired up yet</h1>
+      <p className="mt-3 text-sm text-muted">
+        Create <code className="rounded bg-surface px-1 py-0.5">.env.local</code> in the project root
+        with these two values from your Supabase dashboard (Settings → API), then restart{' '}
+        <code className="rounded bg-surface px-1 py-0.5">npm run dev</code>:
+      </p>
+      <pre className="mt-4 overflow-x-auto rounded-card border border-line bg-surface p-4 text-xs">
+{`NEXT_PUBLIC_SUPABASE_URL=https://YOUR-REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+SUPABASE_SERVICE_ROLE_KEY=eyJ...
+SUPER_ADMIN_EMAILS=you@gmail.com`}
+      </pre>
+      <p className="mt-4 text-sm text-muted">
+        The full walkthrough is in <code className="rounded bg-surface px-1 py-0.5">SPEC.md</code>{' '}
+        under “Setup checklist”.
+      </p>
+    </div>
+  )
+}

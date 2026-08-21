@@ -1,0 +1,251 @@
+#!/usr/bin/env node
+/**
+ * The security test.
+ *
+ * Exact home coordinates for a whole city means RLS plus the invite gate *is*
+ * the boundary. This script proves both, with throwaway users, and then cleans
+ * up after itself. Run it after any change to schema.sql.
+ *
+ *   npm run check:rls
+ */
+import { admin, anon, loadEnv, need } from './_env.mjs'
+
+loadEnv()
+const db = admin()
+const url = need('NEXT_PUBLIC_SUPABASE_URL')
+const anonKey = need('NEXT_PUBLIC_SUPABASE_ANON_KEY')
+
+let passed = 0
+const failures = []
+
+function check(name, ok, detail = '') {
+  if (ok) {
+    passed += 1
+    console.log(`  ok   ${name}`)
+  } else {
+    failures.push(name)
+    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+const stamp = Date.now()
+const made = { users: [], communities: [] }
+
+async function makeUser(tag) {
+  const email = `rlscheck.${tag}.${stamp}@bhais-adda.test`
+  const password = `pw-${crypto.randomUUID()}`
+  const { data, error } = await db.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: `RLS ${tag}` },
+  })
+  if (error) throw new Error(`createUser(${tag}): ${error.message}`)
+  made.users.push(data.user.id)
+  await db.from('profiles').upsert({
+    id: data.user.id,
+    display_name: `RLS ${tag}`,
+    lat: 12.97,
+    lng: 77.59,
+    area_label: 'Test',
+  })
+  return { id: data.user.id, email, password }
+}
+
+async function makeCommunity(name, owner) {
+  const { data, error } = await db
+    .from('communities')
+    .insert({ name, slug: `${name.toLowerCase()}-${stamp}`, created_by: owner.id })
+    .select()
+    .single()
+  if (error) throw new Error(`community(${name}): ${error.message}`)
+  made.communities.push(data.id)
+  return data
+}
+
+async function makeInvite(communityId, owner, overrides = {}) {
+  const token = `tok${stamp}${Math.random().toString(36).slice(2, 10)}`
+  const { error } = await db.from('invites').insert({
+    token,
+    community_id: communityId,
+    created_by: owner.id,
+    max_uses: 1,
+    ...overrides,
+  })
+  if (error) throw new Error(`invite: ${error.message}`)
+  return token
+}
+
+async function signedInClient(user) {
+  const client = anon()
+  const { error } = await client.auth.signInWithPassword({
+    email: user.email,
+    password: user.password,
+  })
+  if (error) throw new Error(`signIn(${user.email}): ${error.message}`)
+  return client
+}
+
+async function cleanup() {
+  for (const id of made.communities) await db.from('communities').delete().eq('id', id)
+  for (const id of made.users) await db.auth.admin.deleteUser(id)
+}
+
+try {
+  console.log(`Supabase: ${url}\n`)
+
+  const alice = await makeUser('alice')
+  const bob = await makeUser('bob')
+  const carol = await makeUser('carol')
+  const dave = await makeUser('dave')
+
+  const addaA = await makeCommunity('AddaA', alice)
+  const addaB = await makeCommunity('AddaB', bob)
+
+  // Something in Bob's community that Alice must never see.
+  await db.from('events').insert({
+    community_id: addaB.id,
+    author_id: bob.id,
+    kind: 'movie',
+    title: 'Secret movie plan',
+    starts_on: new Date().toISOString().slice(0, 10),
+  })
+  const bobsInvite = await makeInvite(addaB.id, bob)
+
+  const asAlice = await signedInClient(alice)
+
+  console.log('Cross-community reads (Alice is only in AddaA):')
+
+  const comms = await asAlice.from('communities').select('id, slug')
+  check(
+    'sees only her own community',
+    comms.data?.length === 1 && comms.data[0].id === addaA.id,
+    `got ${comms.data?.length ?? 0} rows`
+  )
+
+  const profiles = await asAlice.from('profiles').select('id')
+  check(
+    "cannot read a stranger's profile",
+    !(profiles.data ?? []).some((p) => p.id === bob.id),
+    `got ${profiles.data?.length ?? 0} rows`
+  )
+
+  const events = await asAlice.from('events').select('id, title')
+  check(
+    "cannot read another community's events",
+    (events.data ?? []).length === 0,
+    `got ${events.data?.length ?? 0} rows`
+  )
+
+  const invites = await asAlice.from('invites').select('token')
+  check(
+    'cannot read any invite token',
+    (invites.data ?? []).length === 0,
+    `got ${invites.data?.length ?? 0} rows`
+  )
+
+  const members = await asAlice.from('community_members').select('user_id')
+  check(
+    'member view leaks nobody from other communities',
+    (members.data ?? []).every((m) => m.user_id === alice.id),
+    `got ${members.data?.length ?? 0} rows`
+  )
+
+  console.log('\nThe gate (membership must be unforgeable):')
+
+  const selfJoin = await asAlice
+    .from('memberships')
+    .insert({ community_id: addaB.id, user_id: alice.id, role: 'member' })
+  check('cannot insert her own membership', Boolean(selfJoin.error), 'insert succeeded')
+
+  const promote = await asAlice
+    .from('memberships')
+    .update({ role: 'leader' })
+    .eq('community_id', addaB.id)
+    .eq('user_id', bob.id)
+  check(
+    'cannot promote herself in a community she is not in',
+    Boolean(promote.error) || promote.count === 0,
+    'update went through'
+  )
+
+  const directRpc = await asAlice.rpc('redeem_invite', { p_token: bobsInvite, p_user: alice.id })
+  check('cannot call redeem_invite from the browser', Boolean(directRpc.error), 'rpc succeeded')
+
+  const forgedEvent = await asAlice.from('events').insert({
+    community_id: addaB.id,
+    author_id: alice.id,
+    kind: 'other',
+    title: 'should not exist',
+    starts_on: new Date().toISOString().slice(0, 10),
+  })
+  check('cannot post into a community she is not in', Boolean(forgedEvent.error), 'insert succeeded')
+
+  console.log('\nInvite lifecycle (through the service role, like /api/join does):')
+
+  const first = await db.rpc('redeem_invite', { p_token: bobsInvite, p_user: alice.id })
+  check('a good invite lets you in', first.data?.ok === true, JSON.stringify(first.data))
+
+  const again = await db.rpc('redeem_invite', { p_token: bobsInvite, p_user: alice.id })
+  check(
+    're-opening your own link is a silent success',
+    again.data?.ok === true && again.data?.already === true,
+    JSON.stringify(again.data)
+  )
+
+  const singleUse = await makeInvite(addaB.id, bob, { max_uses: 1 })
+  const byCarol = await db.rpc('redeem_invite', { p_token: singleUse, p_user: carol.id })
+  check('single-use invite works once', byCarol.data?.ok === true, JSON.stringify(byCarol.data))
+  const byDave = await db.rpc('redeem_invite', { p_token: singleUse, p_user: dave.id })
+  check(
+    'single-use invite refuses a second person',
+    byDave.data?.ok === false && byDave.data?.reason === 'used_up',
+    JSON.stringify(byDave.data)
+  )
+
+  const expired = await makeInvite(addaB.id, bob, {
+    expires_at: new Date(Date.now() - 60_000).toISOString(),
+  })
+  const expiredTry = await db.rpc('redeem_invite', { p_token: expired, p_user: dave.id })
+  check(
+    'expired invite is refused',
+    expiredTry.data?.ok === false && expiredTry.data?.reason === 'expired',
+    JSON.stringify(expiredTry.data)
+  )
+
+  const revoked = await makeInvite(addaB.id, bob, { revoked: true })
+  const revokedTry = await db.rpc('redeem_invite', { p_token: revoked, p_user: dave.id })
+  check(
+    'revoked invite is refused',
+    revokedTry.data?.ok === false && revokedTry.data?.reason === 'revoked',
+    JSON.stringify(revokedTry.data)
+  )
+
+  const nonsense = await db.rpc('redeem_invite', { p_token: 'not-a-real-token', p_user: dave.id })
+  check(
+    'made-up token is refused',
+    nonsense.data?.ok === false && nonsense.data?.reason === 'invalid',
+    JSON.stringify(nonsense.data)
+  )
+
+  console.log('\nAfter joining, Bob’s community becomes visible (the happy path still works):')
+  const afterJoin = await asAlice.from('events').select('id, title')
+  check(
+    'a real member can read the board',
+    (afterJoin.data ?? []).some((e) => e.title === 'Secret movie plan'),
+    `got ${afterJoin.data?.length ?? 0} rows`
+  )
+} catch (err) {
+  console.error(`\nAborted: ${err.message}`)
+  failures.push(`crashed: ${err.message}`)
+} finally {
+  await cleanup()
+}
+
+console.log(`\n${passed} passed, ${failures.length} failed`)
+if (failures.length > 0) {
+  console.log('Failures:')
+  for (const f of failures) console.log(`  - ${f}`)
+  process.exit(1)
+}
+console.log('RLS and the invite gate hold.')

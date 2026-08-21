@@ -1,0 +1,366 @@
+-- ============================================================================
+-- Bhai's Adda — full database setup.
+-- Paste this whole file into the Supabase SQL editor and run it once.
+-- Safe to re-run: everything is idempotent.
+-- ============================================================================
+
+-- ---------------------------------------------------------------- tables ----
+
+create table if not exists public.profiles (
+  id            uuid primary key references auth.users on delete cascade,
+  display_name  text not null,
+  avatar_url    text,
+  emoji         text,
+  status        text,
+  lat           double precision,
+  lng           double precision,
+  area_label    text,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+create table if not exists public.communities (
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null,
+  slug         text not null unique,
+  center_lat   double precision not null default 12.9716,
+  center_lng   double precision not null default 77.5946,
+  default_zoom int  not null default 11,
+  created_by   uuid references auth.users on delete set null,
+  created_at   timestamptz not null default now()
+);
+
+create table if not exists public.memberships (
+  community_id uuid not null references public.communities on delete cascade,
+  user_id      uuid not null references auth.users on delete cascade,
+  role         text not null default 'member' check (role in ('leader','member')),
+  joined_at    timestamptz not null default now(),
+  primary key (community_id, user_id)
+);
+
+create table if not exists public.invites (
+  token        text primary key,
+  community_id uuid not null references public.communities on delete cascade,
+  created_by   uuid references auth.users on delete set null,
+  note         text,
+  max_uses     int  not null default 1,
+  uses         int  not null default 0,
+  expires_at   timestamptz not null default (now() + interval '7 days'),
+  revoked      boolean not null default false,
+  created_at   timestamptz not null default now()
+);
+
+create table if not exists public.invite_redemptions (
+  token       text not null references public.invites on delete cascade,
+  user_id     uuid not null references auth.users on delete cascade,
+  redeemed_at timestamptz not null default now(),
+  primary key (token, user_id)
+);
+
+create table if not exists public.events (
+  id           uuid primary key default gen_random_uuid(),
+  community_id uuid not null references public.communities on delete cascade,
+  author_id    uuid not null references auth.users on delete cascade,
+  kind         text not null default 'other',
+  title        text not null,
+  description  text not null default '',
+  starts_on    date not null,
+  starts_at    time,
+  ups          int  not null default 0,
+  downs        int  not null default 0,
+  created_at   timestamptz not null default now()
+);
+
+create table if not exists public.event_votes (
+  event_id uuid not null references public.events on delete cascade,
+  user_id  uuid not null references auth.users on delete cascade,
+  value    smallint not null check (value in (-1, 1)),
+  primary key (event_id, user_id)
+);
+
+create table if not exists public.app_admins (
+  email text primary key
+);
+
+create index if not exists idx_memberships_user   on public.memberships (user_id);
+create index if not exists idx_events_community    on public.events (community_id, starts_on desc);
+create index if not exists idx_event_votes_user    on public.event_votes (user_id);
+create index if not exists idx_invites_community   on public.invites (community_id);
+
+-- ------------------------------------------------------- helper functions ----
+-- All SECURITY DEFINER so RLS policies can call them without recursing back
+-- into the table being protected.
+
+create or replace function public.is_member(c uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from memberships m where m.community_id = c and m.user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_leader(c uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from memberships m
+    where m.community_id = c and m.user_id = auth.uid() and m.role = 'leader'
+  );
+$$;
+
+create or replace function public.shares_community(u uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from memberships mine
+    join memberships theirs on theirs.community_id = mine.community_id
+    where mine.user_id = auth.uid() and theirs.user_id = u
+  );
+$$;
+
+create or replace function public.is_app_admin() returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from app_admins a
+    where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+create or replace function public.event_community(e uuid) returns uuid
+language sql security definer stable set search_path = public as $$
+  select community_id from events where id = e;
+$$;
+
+-- ---------------------------------------------------------------- triggers ---
+
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql set search_path = public as $$
+begin new.updated_at := now(); return new; end $$;
+
+drop trigger if exists trg_profiles_touch on public.profiles;
+create trigger trg_profiles_touch before update on public.profiles
+for each row execute function public.touch_updated_at();
+
+-- Whoever creates a community is its first leader.
+create or replace function public.community_creator_is_leader() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into memberships (community_id, user_id, role)
+  values (new.id, new.created_by, 'leader')
+  on conflict (community_id, user_id) do update set role = 'leader';
+  return new;
+end $$;
+
+drop trigger if exists trg_community_leader on public.communities;
+create trigger trg_community_leader after insert on public.communities
+for each row when (new.created_by is not null)
+execute function public.community_creator_is_leader();
+
+-- Vote counts live denormalised on events, so reading a board is one query.
+create or replace function public.recount_event_votes() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare eid uuid;
+begin
+  eid := coalesce(new.event_id, old.event_id);
+  update events e set
+    ups   = (select count(*) from event_votes v where v.event_id = eid and v.value = 1),
+    downs = (select count(*) from event_votes v where v.event_id = eid and v.value = -1)
+  where e.id = eid;
+  return null;
+end $$;
+
+drop trigger if exists trg_recount_votes on public.event_votes;
+create trigger trg_recount_votes after insert or update or delete on public.event_votes
+for each row execute function public.recount_event_votes();
+
+-- --------------------------------------------------------- invite redemption -
+-- The ONE privileged operation. Callable only by the service role, from
+-- /api/join — never from the browser, or members could join themselves.
+
+create or replace function public.redeem_invite(p_token text, p_user uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  inv     record;
+  comm    record;
+  already boolean;
+begin
+  select * into inv from invites where token = p_token for update;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'invalid'); end if;
+  if inv.revoked then return jsonb_build_object('ok', false, 'reason', 'revoked'); end if;
+  if inv.expires_at < now() then return jsonb_build_object('ok', false, 'reason', 'expired'); end if;
+
+  select * into comm from communities where id = inv.community_id;
+  if not found then return jsonb_build_object('ok', false, 'reason', 'invalid'); end if;
+
+  select exists (
+    select 1 from memberships m
+    where m.community_id = inv.community_id and m.user_id = p_user
+  ) into already;
+
+  -- Idempotent: redeeming a link you already used is a silent success.
+  if already then
+    return jsonb_build_object('ok', true, 'already', true, 'slug', comm.slug, 'name', comm.name);
+  end if;
+
+  if inv.uses >= inv.max_uses then
+    return jsonb_build_object('ok', false, 'reason', 'used_up');
+  end if;
+
+  insert into memberships (community_id, user_id, role)
+  values (inv.community_id, p_user, 'member');
+
+  insert into invite_redemptions (token, user_id)
+  values (p_token, p_user) on conflict do nothing;
+
+  update invites set uses = uses + 1 where token = p_token;
+
+  return jsonb_build_object('ok', true, 'already', false, 'slug', comm.slug, 'name', comm.name);
+end $$;
+
+-- Locked to the service role: if `authenticated` could call this, any member
+-- could add themselves to any community.
+revoke all on function public.redeem_invite(text, uuid) from public, anon, authenticated;
+grant execute on function public.redeem_invite(text, uuid) to service_role;
+
+-- -------------------------------------------------------------------- views --
+-- security_invoker = true means these respect the caller's RLS, not the owner's.
+
+create or replace view public.community_members
+with (security_invoker = true) as
+select m.community_id, m.user_id, m.role, m.joined_at,
+       p.display_name, p.avatar_url, p.emoji, p.status, p.lat, p.lng, p.area_label
+from public.memberships m
+join public.profiles p on p.id = m.user_id;
+
+create or replace view public.events_with_author
+with (security_invoker = true) as
+select e.*, p.display_name as author_name, p.avatar_url as author_avatar
+from public.events e
+left join public.profiles p on p.id = e.author_id;
+
+-- ----------------------------------------------------------------- RLS ------
+
+alter table public.profiles           enable row level security;
+alter table public.communities        enable row level security;
+alter table public.memberships        enable row level security;
+alter table public.invites            enable row level security;
+alter table public.invite_redemptions enable row level security;
+alter table public.events             enable row level security;
+alter table public.event_votes        enable row level security;
+alter table public.app_admins         enable row level security;
+
+-- profiles: yourself, plus anyone who shares a community with you.
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated
+  using (id = auth.uid() or public.shares_community(id));
+
+drop policy if exists profiles_insert_self on public.profiles;
+create policy profiles_insert_self on public.profiles for insert to authenticated
+  with check (id = auth.uid());
+
+drop policy if exists profiles_update_self on public.profiles;
+create policy profiles_update_self on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists profiles_delete_self on public.profiles;
+create policy profiles_delete_self on public.profiles for delete to authenticated
+  using (id = auth.uid());
+
+-- communities: only ones you belong to. Only super admins create them.
+drop policy if exists communities_read on public.communities;
+create policy communities_read on public.communities for select to authenticated
+  using (public.is_member(id) or public.is_app_admin());
+
+drop policy if exists communities_insert_admin on public.communities;
+create policy communities_insert_admin on public.communities for insert to authenticated
+  with check (public.is_app_admin() and created_by = auth.uid());
+
+drop policy if exists communities_update_leader on public.communities;
+create policy communities_update_leader on public.communities for update to authenticated
+  using (public.is_leader(id)) with check (public.is_leader(id));
+
+-- memberships: readable by fellow members. No client INSERT at all — joining
+-- happens only through redeem_invite() via the service role.
+drop policy if exists memberships_read on public.memberships;
+create policy memberships_read on public.memberships for select to authenticated
+  using (public.is_member(community_id));
+
+drop policy if exists memberships_update_leader on public.memberships;
+create policy memberships_update_leader on public.memberships for update to authenticated
+  using (public.is_leader(community_id)) with check (public.is_leader(community_id));
+
+drop policy if exists memberships_delete on public.memberships;
+create policy memberships_delete on public.memberships for delete to authenticated
+  using (user_id = auth.uid() or public.is_leader(community_id));
+
+-- invites: leaders of that community only. Nobody else can read a token.
+drop policy if exists invites_leader_all on public.invites;
+create policy invites_leader_all on public.invites for all to authenticated
+  using (public.is_leader(community_id))
+  with check (public.is_leader(community_id) and created_by = auth.uid());
+
+drop policy if exists redemptions_leader_read on public.invite_redemptions;
+create policy redemptions_leader_read on public.invite_redemptions for select to authenticated
+  using (exists (
+    select 1 from public.invites i
+    where i.token = invite_redemptions.token and public.is_leader(i.community_id)
+  ));
+
+-- events: members read and post; authors and leaders delete.
+drop policy if exists events_read on public.events;
+create policy events_read on public.events for select to authenticated
+  using (public.is_member(community_id));
+
+drop policy if exists events_insert on public.events;
+create policy events_insert on public.events for insert to authenticated
+  with check (public.is_member(community_id) and author_id = auth.uid());
+
+drop policy if exists events_delete on public.events;
+create policy events_delete on public.events for delete to authenticated
+  using (author_id = auth.uid() or public.is_leader(community_id));
+
+-- votes: one per person per event, only your own.
+drop policy if exists votes_read on public.event_votes;
+create policy votes_read on public.event_votes for select to authenticated
+  using (public.is_member(public.event_community(event_id)));
+
+drop policy if exists votes_write on public.event_votes;
+create policy votes_write on public.event_votes for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and public.is_member(public.event_community(event_id)));
+
+-- app_admins: you can only ever see your own row, which is how the client
+-- discovers whether it should show /admin.
+drop policy if exists admins_read_self on public.app_admins;
+create policy admins_read_self on public.app_admins for select to authenticated
+  using (lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));
+
+-- --------------------------------------------------------------- storage ----
+
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists avatars_public_read on storage.objects;
+create policy avatars_public_read on storage.objects for select
+  using (bucket_id = 'avatars');
+
+drop policy if exists avatars_own_insert on storage.objects;
+create policy avatars_own_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+
+drop policy if exists avatars_own_update on storage.objects;
+create policy avatars_own_update on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg')
+  with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+
+drop policy if exists avatars_own_delete on storage.objects;
+create policy avatars_own_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+
+-- ----------------------------------------------------------------- grants ----
+-- Supabase's default privileges normally cover this, but being explicit means a
+-- fresh project cannot fail with a confusing "permission denied for table".
+-- Safe, because the RLS policies above are what actually decide who sees what.
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on public.community_members, public.events_with_author to authenticated;
