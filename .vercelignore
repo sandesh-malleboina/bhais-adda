@@ -1,0 +1,6 @@
+# The local build output — Vercel builds from source, so shipping this just
+# makes every CLI upload 86 MB slower.
+.next
+node_modules
+.env.local
+*.tsbuildinfo
