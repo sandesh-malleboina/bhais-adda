@@ -87,7 +87,7 @@ export default function InviteModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl sm:rounded-card border border-line bg-surface p-5"
+        className="animate-sheet max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl sm:rounded-card border border-line bg-surface p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

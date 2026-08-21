@@ -128,9 +128,10 @@ export default function AppShell({
     <AddaContext.Provider value={ctx}>
       <div className="flex min-h-dvh flex-col">
         <NavBar profile={profile} communities={communities} activeSlug={slug} isAdmin={isAdmin} />
-        <main className="flex-1">
+        <main className="flex-1 pb-14 sm:pb-0">
           {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
         </main>
+        <BottomNav communities={communities} activeSlug={slug} isAdmin={isAdmin} />
       </div>
     </AddaContext.Provider>
   )
@@ -165,7 +166,7 @@ function NavBar({
           <span aria-hidden className="text-lg">🛺</span>
           <span className="hidden sm:inline">Bhai&apos;s Adda</span>
         </Link>
-        <nav className="flex flex-1 items-center gap-1">
+        <nav className="hidden flex-1 items-center gap-1 sm:flex">
           {tabs.map((t) => (
             <Link
               key={t.href}
@@ -180,11 +181,59 @@ function NavBar({
             </Link>
           ))}
         </nav>
+        <span className="flex-1 sm:hidden" />
         <Link href="/me" aria-label="Your profile" className="shrink-0">
           <Avatar profile={profile} size={32} />
         </Link>
       </div>
     </header>
+  )
+}
+
+function BottomNav({
+  communities,
+  activeSlug,
+  isAdmin,
+}: {
+  communities: MyCommunity[]
+  activeSlug: string | null
+  isAdmin: boolean
+}) {
+  const pathname = usePathname()
+  const boardSlug = activeSlug ?? communities[0]?.slug ?? null
+  const items: { href: string; label: string; icon: string; active: boolean }[] = [
+    { href: '/', label: 'Map', icon: '🗺️', active: pathname === '/' },
+    ...(boardSlug
+      ? [{ href: `/c/${boardSlug}`, label: 'Plans', icon: '📋', active: pathname.startsWith('/c/') }]
+      : []),
+    { href: '/me', label: 'You', icon: '🙂', active: pathname === '/me' },
+    ...(isAdmin
+      ? [{ href: '/admin', label: 'Admin', icon: '🔑', active: pathname === '/admin' }]
+      : []),
+  ]
+
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-[650] border-t border-line bg-surface/95 backdrop-blur sm:hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="mx-auto flex h-14 max-w-md items-stretch">
+        {items.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              item.active ? 'font-semibold text-accent' : 'text-muted'
+            }`}
+          >
+            <span className={`text-lg leading-none transition-transform ${item.active ? 'scale-110' : ''}`} aria-hidden>
+              {item.icon}
+            </span>
+            {item.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
   )
 }
 

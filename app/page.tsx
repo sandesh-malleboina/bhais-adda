@@ -30,7 +30,9 @@ export default function MapPage() {
 }
 
 function MapView() {
-  const { userId, communities, selected, selectSlug } = useAdda()
+  const { userId, profile, communities, selected, selectSlug } = useAdda()
+  const myPin =
+    profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
   const [members, setMembers] = useState<CommunityMember[]>([])
   const [loading, setLoading] = useState(true)
   const [picked, setPicked] = useState<CommunityMember | null>(null)
@@ -55,6 +57,22 @@ function MapView() {
     void load()
   }, [load])
 
+  // Deep link: /?m=<user_id> opens that member's card and flies to their pin.
+  useEffect(() => {
+    if (members.length === 0) return
+    const wanted = new URLSearchParams(window.location.search).get('m')
+    if (!wanted) return
+    const member = members.find((x) => x.user_id === wanted)
+    if (member) {
+      setPicked(member)
+      if (hasPin(member)) setFocus((prev) => ({ userId: member.user_id, nonce: (prev?.nonce ?? 0) + 1 }))
+      // One-shot: clear the param so closing the card doesn't re-trigger.
+      const url = new URL(window.location.href)
+      url.searchParams.delete('m')
+      window.history.replaceState(null, '', url.toString())
+    }
+  }, [members])
+
   function pick(member: CommunityMember) {
     setPicked(member)
     setSheetOpen(false)
@@ -66,7 +84,7 @@ function MapView() {
   const withPins = members.filter(hasPin).length
 
   return (
-    <div className="relative flex h-[calc(100dvh-3.5rem)] flex-col sm:flex-row">
+    <div className="relative flex h-[calc(100dvh-7rem)] flex-col sm:h-[calc(100dvh-3.5rem)] sm:flex-row">
       {/* Map */}
       <div className="relative flex-1">
         <MapCanvas
@@ -109,7 +127,13 @@ function MapView() {
         {/* The clicked-member card */}
         {picked ? (
           <div className="absolute inset-x-3 bottom-3 z-[500] sm:right-auto sm:w-80">
-            <MemberCard member={picked} isMe={picked.user_id === userId} onClose={() => setPicked(null)} />
+            <MemberCard
+              member={picked}
+              isMe={picked.user_id === userId}
+              myPin={myPin}
+              shareSlug={selected.slug}
+              onClose={() => setPicked(null)}
+            />
           </div>
         ) : null}
 
@@ -132,7 +156,7 @@ function MapView() {
 
       {/* Roster: a column on desktop, a sheet on mobile */}
       <aside className="hidden w-80 shrink-0 border-l border-line bg-surface sm:block">
-        <MemberList members={members} meId={userId} onPick={pick} />
+        <MemberList members={members} meId={userId} myPin={myPin} onPick={pick} />
       </aside>
 
       {sheetOpen ? (
@@ -141,10 +165,10 @@ function MapView() {
           onClick={() => setSheetOpen(false)}
         >
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[70dvh] overflow-hidden rounded-t-2xl bg-surface"
+            className="animate-sheet absolute inset-x-0 bottom-0 max-h-[70dvh] overflow-hidden rounded-t-2xl bg-surface"
             onClick={(e) => e.stopPropagation()}
           >
-            <MemberList members={members} meId={userId} onPick={pick} />
+            <MemberList members={members} meId={userId} myPin={myPin} onPick={pick} />
           </div>
         </div>
       ) : null}

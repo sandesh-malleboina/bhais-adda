@@ -1,4 +1,4 @@
-export type EventKind = 'movie' | 'trek' | 'trip' | 'food' | 'fest' | 'home' | 'train' | 'other'
+export type EventKind = 'movie' | 'trek' | 'trip' | 'food' | 'fest' | 'home' | 'train' | 'sport' | 'other'
 
 export type KindMeta = {
   key: EventKind
@@ -17,6 +17,7 @@ export const EVENT_KINDS: KindMeta[] = [
   { key: 'fest',  emoji: '🎪', label: 'Fest',  titleHint: 'Fest: ',   bodyHint: 'Which fest, passes sorted or not?' },
   { key: 'home',  emoji: '🏠', label: 'Home',  titleHint: 'At my place: ', bodyHint: 'What are we doing, what should people bring?' },
   { key: 'train', emoji: '🚆', label: 'Train', titleHint: 'Train: ',  bodyHint: 'Which train, booked or waitlist, return plan?' },
+  { key: 'sport', emoji: '⚽', label: 'Sport', titleHint: 'Game: ',   bodyHint: 'Turf football, cricket, badminton? Which ground, how many needed?' },
   { key: 'other', emoji: '📌', label: 'Other', titleHint: '',         bodyHint: 'What is the plan?' },
 ]
 

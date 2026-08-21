@@ -2,14 +2,14 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
-import AppShell, { useAdda } from '@/components/AppShell'
+import AppShell, { Avatar, useAdda } from '@/components/AppShell'
 import CommunitySwitcher from '@/components/CommunitySwitcher'
 import EventCard from '@/components/EventCard'
 import EventComposer, { type NewEvent } from '@/components/EventComposer'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
-import { todayISO } from '@/lib/geo'
-import type { EventRow } from '@/lib/types'
+import { hasPin, todayISO } from '@/lib/geo'
+import type { EventRow, Ghoster, Rsvp } from '@/lib/types'
 
 export default function BoardPage() {
   const params = useParams<{ slug: string }>()
@@ -25,17 +25,22 @@ type Tab = 'upcoming' | 'older'
 type Sort = 'date' | 'top'
 
 function Board({ slug }: { slug: string | null }) {
-  const { userId, communities, selectSlug } = useAdda()
+  const { userId, profile, communities, selectSlug } = useAdda()
   const community = useMemo(
     () => communities.find((c) => c.slug === slug) ?? null,
     [communities, slug]
   )
 
   const [events, setEvents] = useState<EventRow[]>([])
+  const [rsvps, setRsvps] = useState<Record<string, Rsvp[]>>({})
+  const [ghosters, setGhosters] = useState<Ghoster[]>([])
   const [myVotes, setMyVotes] = useState<Record<string, -1 | 1>>({})
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('upcoming')
   const [sort, setSort] = useState<Sort>('date')
+  const [editing, setEditing] = useState<string | null>(null)
+
+  const myPin = profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
 
   useEffect(() => {
     if (slug) selectSlug(slug)
@@ -55,17 +60,34 @@ function Board({ slug }: { slug: string | null }) {
     setEvents(list)
 
     if (list.length > 0) {
-      const { data: votes } = await supabase
-        .from('event_votes')
-        .select('event_id, value')
-        .eq('user_id', userId)
-        .in('event_id', list.map((e) => e.id))
-      const map: Record<string, -1 | 1> = {}
-      for (const v of votes ?? []) map[v.event_id as string] = v.value as -1 | 1
-      setMyVotes(map)
+      const ids = list.map((e) => e.id)
+      // .catch → empty: these tables arrive with migration 001, and the board
+      // should degrade to plain cards rather than an error screen without them.
+      const [votes, attendance] = await Promise.all([
+        supabase.from('event_votes').select('event_id, value').eq('user_id', userId).in('event_id', ids)
+          .then((r) => r.data ?? [], () => []),
+        supabase.from('event_rsvps_with_profile').select('*').in('event_id', ids)
+          .then((r) => r.data ?? [], () => []),
+      ])
+      const voteMap: Record<string, -1 | 1> = {}
+      for (const v of votes) voteMap[v.event_id as string] = v.value as -1 | 1
+      setMyVotes(voteMap)
+      const rsvpMap: Record<string, Rsvp[]> = {}
+      for (const r of attendance as Rsvp[]) (rsvpMap[r.event_id] ??= []).push(r)
+      setRsvps(rsvpMap)
     } else {
       setMyVotes({})
+      setRsvps({})
     }
+
+    const { data: ghost } = await supabase
+      .from('community_ghosters')
+      .select('*')
+      .eq('community_id', community.id)
+      .order('ghost_count', { ascending: false })
+      .limit(5)
+      .then((r) => r, () => ({ data: null }))
+    setGhosters((ghost as Ghoster[]) ?? [])
     setLoading(false)
   }, [community, userId])
 
@@ -75,23 +97,27 @@ function Board({ slug }: { slug: string | null }) {
 
   async function post(draft: NewEvent): Promise<string | null> {
     if (!community) return 'No community selected.'
-    const { error } = await supabase.from('events').insert({
-      community_id: community.id,
-      author_id: userId,
-      kind: draft.kind,
-      title: draft.title,
-      description: draft.description,
-      starts_on: draft.starts_on,
-      starts_at: draft.starts_at,
-    })
-    if (error) return error.message
+    if (editing) {
+      const { error } = await supabase
+        .from('events')
+        .update({ ...draft, edited_at: new Date().toISOString() })
+        .eq('id', editing)
+      if (error) return error.message
+      setEditing(null)
+    } else {
+      const { error } = await supabase.from('events').insert({
+        community_id: community.id,
+        author_id: userId,
+        ...draft,
+      })
+      if (error) return error.message
+    }
     await load()
     return null
   }
 
   async function vote(eventId: string, value: 1 | -1) {
     const current = myVotes[eventId]
-    // Same arrow again undoes it; the other arrow flips it.
     if (current === value) {
       setMyVotes((prev) => {
         const next = { ...prev }
@@ -105,6 +131,32 @@ function Board({ slug }: { slug: string | null }) {
         .from('event_votes')
         .upsert({ event_id: eventId, user_id: userId, value }, { onConflict: 'event_id,user_id' })
     }
+    await load()
+  }
+
+  async function come(eventId: string): Promise<string | null> {
+    const { error } = await supabase.from('event_rsvps').insert({ event_id: eventId, user_id: userId })
+    if (error) {
+      if (error.message.includes('does not exist')) return 'Run migration 001 first (SETUP.md).'
+      return 'Couldn’t save that — try again.'
+    }
+    await load()
+    return null
+  }
+
+  async function ghostToggle(eventId: string, targetUser: string, ghosted: boolean) {
+    // Optimistic — the checkbox should feel instant.
+    setRsvps((prev) => ({
+      ...prev,
+      [eventId]: (prev[eventId] ?? []).map((r) =>
+        r.user_id === targetUser ? { ...r, ghosted } : r
+      ),
+    }))
+    await supabase
+      .from('event_rsvps')
+      .update({ ghosted })
+      .eq('event_id', eventId)
+      .eq('user_id', targetUser)
     await load()
   }
 
@@ -157,14 +209,16 @@ function Board({ slug }: { slug: string | null }) {
         <span className="text-sm text-muted">what&apos;s the plan?</span>
       </div>
 
-      <EventComposer onPost={post} />
+      <EventComposer key={editing ? 'hidden' : 'composer'} onPost={post} />
+
+      {ghosters.length > 0 ? <GhosterBoard ghosters={ghosters} /> : null}
 
       <div className="flex items-center gap-1 border-b border-line">
         {(['upcoming', 'older'] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+            className={`-mb-px border-b-2 px-3 py-2 text-sm transition-colors ${
               tab === t
                 ? 'border-accent font-medium text-accent'
                 : 'border-transparent text-muted hover:text-ink'
@@ -195,18 +249,120 @@ function Board({ slug }: { slug: string | null }) {
         </p>
       ) : (
         <div className="space-y-3">
-          {shown.map((event) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              myVote={myVotes[event.id] ?? 0}
-              canDelete={event.author_id === userId || community.role === 'leader'}
-              past={tab === 'older'}
-              onVote={(value) => void vote(event.id, value)}
-              onDelete={() => void remove(event.id)}
-            />
-          ))}
+          {shown.map((event) =>
+            editing === event.id ? (
+              <EventComposer
+                key={event.id}
+                initial={event}
+                onPost={post}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <EventCard
+                key={event.id}
+                event={event}
+                rsvps={rsvps[event.id] ?? []}
+                myVote={myVotes[event.id] ?? 0}
+                meId={userId}
+                myPin={myPin}
+                canDelete={event.author_id === userId || community.role === 'leader'}
+                canEdit={event.author_id === userId}
+                past={tab === 'older'}
+                onVote={(value) => void vote(event.id, value)}
+                onDelete={() => void remove(event.id)}
+                onEdit={() => setEditing(event.id)}
+                onCome={() => come(event.id)}
+                onGhostToggle={(u, g) => void ghostToggle(event.id, u, g)}
+              />
+            )
+          )}
         </div>
+      )}
+
+      <FeedbackBox communityId={community.id} userId={userId} />
+    </div>
+  )
+}
+
+function GhosterBoard({ ghosters }: { ghosters: Ghoster[] }) {
+  const medals = ['🥇', '🥈', '🥉']
+  return (
+    <div className="animate-rise rounded-card border border-line bg-surface p-3">
+      <p className="text-sm font-semibold">👻 Ghosters</p>
+      <p className="text-xs text-muted">Said they&apos;re coming. Never showed.</p>
+      <div className="mt-2 space-y-1.5">
+        {ghosters.map((g, i) => (
+          <div key={g.user_id} className="flex items-center gap-2 text-sm">
+            <span className="w-5 text-center">{medals[i] ?? '·'}</span>
+            <Avatar profile={g} size={22} />
+            <span className="min-w-0 flex-1 truncate">{g.display_name ?? 'Someone'}</span>
+            <span className="text-xs text-muted">
+              ghosted ×{g.ghost_count}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FeedbackBox({ communityId, userId }: { communityId: string; userId: string }) {
+  const [open, setOpen] = useState(false)
+  const [body, setBody] = useState('')
+  const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle')
+
+  async function send() {
+    if (body.trim().length < 3) return
+    setState('busy')
+    const { error } = await supabase.from('feedback').insert({
+      author_id: userId,
+      community_id: communityId,
+      body: body.trim(),
+    })
+    if (error) {
+      setState('failed')
+      return
+    }
+    setBody('')
+    setState('sent')
+    setTimeout(() => {
+      setState('idle')
+      setOpen(false)
+    }, 1800)
+  }
+
+  return (
+    <div className="pt-2 text-center">
+      {open ? (
+        <div className="animate-rise space-y-2 rounded-card border border-line bg-surface p-3 text-left">
+          <p className="text-sm font-medium">💡 Adda needs a feature?</p>
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value.slice(0, 1000))}
+            placeholder="What would make planning with your people easier?"
+            rows={3}
+            autoFocus
+            className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
+          />
+          <div className="flex items-center justify-end gap-2">
+            {state === 'sent' ? <span className="text-xs text-up">Sent 🙏</span> : null}
+            {state === 'failed' ? <span className="text-xs text-down">Didn&apos;t go through — try again.</span> : null}
+            <button onClick={() => setOpen(false)} className="rounded-full px-3 py-1.5 text-sm text-muted hover:text-ink">
+              Close
+            </button>
+            <button
+              onClick={send}
+              disabled={state === 'busy' || body.trim().length < 3}
+              className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {state === 'busy' ? 'Sending…' : 'Send'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setOpen(true)} className="text-xs text-muted transition-colors hover:text-accent">
+          💡 Adda needs a feature? Tell us
+        </button>
       )}
     </div>
   )

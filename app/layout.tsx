@@ -5,6 +5,15 @@ export const metadata: Metadata = {
   title: "Bhai's Adda",
   description: 'A private map of where the bhais stay, and what we are planning next.',
   robots: { index: false, follow: false },
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: "Bhai's Adda",
+  },
+  icons: {
+    apple: '/icons/apple-touch-icon.png',
+  },
 }
 
 export const viewport: Viewport = {

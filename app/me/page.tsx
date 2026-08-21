@@ -39,6 +39,7 @@ function MeView() {
   const [lat, setLat] = useState<number | null>(null)
   const [lng, setLng] = useState<number | null>(null)
   const [area, setArea] = useState('')
+  const [awayUntil, setAwayUntil] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -53,6 +54,7 @@ function MeView() {
     setLat(profile?.lat ?? null)
     setLng(profile?.lng ?? null)
     setArea(profile?.area_label ?? '')
+    setAwayUntil(profile?.away_until ?? '')
   }, [profile, googleName, googlePhoto])
 
   const fallbackCenter = useMemo<[number, number]>(() => {
@@ -76,6 +78,7 @@ function MeView() {
       lat,
       lng,
       area_label: area.trim() || null,
+      away_until: awayUntil || null,
     })
     setSaving(false)
     if (err) {
@@ -166,6 +169,30 @@ function MeView() {
             </p>
           )}
         </div>
+
+        <label className="block">
+          <span className="text-sm font-medium">Out of town?</span>
+          <span className="mt-1 flex items-center gap-2">
+            <input
+              type="date"
+              value={awayUntil}
+              onChange={(e) => setAwayUntil(e.target.value)}
+              className="rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
+            />
+            {awayUntil ? (
+              <button
+                type="button"
+                onClick={() => setAwayUntil('')}
+                className="text-xs text-muted hover:text-ink"
+              >
+                I&apos;m back
+              </button>
+            ) : null}
+          </span>
+          <span className="mt-1 block text-xs text-muted">
+            Optional. Till this date your pin dims and the bhais know not to count you in.
+          </span>
+        </label>
 
         <label className="block">
           <span className="text-sm font-medium">Status</span>

@@ -7,6 +7,13 @@ import { supabase } from '@/lib/supabase/browser'
 import { slugify } from '@/lib/geo'
 import type { CommunityMember, MyCommunity } from '@/lib/types'
 
+type FeedbackRow = {
+  id: string
+  body: string
+  created_at: string
+  author_id: string | null
+}
+
 const PinPicker = dynamic(() => import('@/components/PinPicker'), {
   ssr: false,
   loading: () => (
@@ -63,7 +70,52 @@ function AdminView() {
           ))}
         </section>
       ) : null}
+      <FeatureRequests />
     </div>
+  )
+}
+
+function FeatureRequests() {
+  const [rows, setRows] = useState<FeedbackRow[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase
+        .from('feedback')
+        .select('id, body, created_at, author_id')
+        .order('created_at', { ascending: false })
+        .limit(100)
+        .then((r) => r, () => ({ data: null }))
+      const list = (data as FeedbackRow[]) ?? []
+      setRows(list)
+      const ids = [...new Set(list.map((r) => r.author_id).filter(Boolean))] as string[]
+      if (ids.length) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, display_name')
+          .in('id', ids)
+        const map: Record<string, string> = {}
+        for (const p of profiles ?? []) map[p.id as string] = p.display_name as string
+        setNames(map)
+      }
+    })()
+  }, [])
+
+  if (rows.length === 0) return null
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-medium">💡 Feature requests from members</h2>
+      {rows.map((r) => (
+        <div key={r.id} className="rounded-card border border-line bg-surface p-3 text-sm">
+          <p className="whitespace-pre-wrap">{r.body}</p>
+          <p className="mt-1 text-xs text-muted">
+            {r.author_id ? names[r.author_id] ?? 'A member' : 'A member'} ·{' '}
+            {new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          </p>
+        </div>
+      ))}
+    </section>
   )
 }
 

@@ -1,19 +1,42 @@
 'use client'
 import { useState } from 'react'
 import type { CommunityMember } from '@/lib/types'
-import { directionsUrl, hasPin } from '@/lib/geo'
+import { directionsUrl, hasPin, haversineKm, isTodayOrLater, prettyDate, prettyKm } from '@/lib/geo'
 import { Avatar } from './AppShell'
 
 export default function MemberCard({
   member,
   isMe,
+  myPin,
+  shareSlug,
   onClose,
 }: {
   member: CommunityMember
   isMe: boolean
+  myPin: { lat: number; lng: number } | null
+  shareSlug: string | null
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
+  const away = member.away_until && isTodayOrLater(member.away_until)
+  const km =
+    !isMe && myPin && hasPin(member)
+      ? haversineKm(myPin.lat, myPin.lng, member.lat as number, member.lng as number)
+      : null
+
+  async function copyMemberLink() {
+    if (!shareSlug) return
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/?c=${shareSlug}&m=${member.user_id}`
+      )
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 1600)
+    } catch {
+      /* clipboard blocked */
+    }
+  }
   const since = new Date(member.joined_at).toLocaleDateString('en-IN', {
     month: 'short',
     year: 'numeric',
@@ -31,7 +54,7 @@ export default function MemberCard({
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface p-4 shadow-lg">
+    <div className="animate-rise rounded-card border border-line bg-surface p-4 shadow-lg">
       <div className="flex items-start gap-3">
         <div className="relative shrink-0">
           <Avatar profile={member} size={52} />
@@ -59,8 +82,14 @@ export default function MemberCard({
             <p className="mt-0.5 text-sm whitespace-pre-wrap text-ink">{member.status}</p>
           ) : null}
           <p className="mt-1 text-xs text-muted">
-            {member.area_label || 'No area written'} · here since {since}
+            {member.area_label || 'No area written'}
+            {km != null ? ` · ${prettyKm(km)} away` : ''} · here since {since}
           </p>
+          {away ? (
+            <p className="mt-1 inline-flex rounded-full bg-paper px-2 py-0.5 text-xs text-muted">
+              ✈️ Away till {prettyDate(member.away_until as string)}
+            </p>
+          ) : null}
         </div>
         <button
           onClick={onClose}
@@ -86,6 +115,13 @@ export default function MemberCard({
             className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
           >
             {copied ? 'Copied' : 'Copy pin'}
+          </button>
+          <button
+            onClick={copyMemberLink}
+            title="Copy a link that opens the map with this card"
+            className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
+          >
+            {linkCopied ? '✓' : '🔗'}
           </button>
         </div>
       ) : (

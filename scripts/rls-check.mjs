@@ -281,6 +281,115 @@ try {
     JSON.stringify(nonsense.data)
   )
 
+  console.log('\nRSVPs (one-time by the database) and feedback:')
+
+  // A future event in Bob's community for RSVP tests.
+  const { data: futureEvent } = await db
+    .from('events')
+    .insert({
+      community_id: addaB.id,
+      author_id: bob.id,
+      kind: 'sport',
+      title: 'RSVP target',
+      starts_on: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    })
+    .select()
+    .single()
+
+  const asErin2 = await signedInClient(erin)
+
+  const rsvpSelf = await asErin2
+    .from('event_rsvps')
+    .insert({ event_id: futureEvent.id, user_id: erin.id })
+  check('a member can say they are coming', !rsvpSelf.error, rsvpSelf.error?.message ?? '')
+
+  const rsvpForBob = await asErin2
+    .from('event_rsvps')
+    .insert({ event_id: futureEvent.id, user_id: bob.id })
+  check('cannot RSVP on someone else’s behalf', Boolean(rsvpForBob.error), 'insert succeeded')
+
+  const unRsvp = await asErin2
+    .from('event_rsvps')
+    .delete()
+    .eq('event_id', futureEvent.id)
+    .eq('user_id', erin.id)
+  const { count: stillThere } = await db
+    .from('event_rsvps')
+    .select('*', { count: 'exact', head: true })
+    .eq('event_id', futureEvent.id)
+    .eq('user_id', erin.id)
+  check('coming is one-time — cannot be deleted', stillThere === 1,
+    unRsvp.error ? '' : 'delete went through')
+
+  const selfGhostEarly = await asErin2
+    .from('event_rsvps')
+    .update({ ghosted: true })
+    .eq('event_id', futureEvent.id)
+    .eq('user_id', erin.id)
+  const { data: rowAfter } = await db
+    .from('event_rsvps')
+    .select('ghosted')
+    .eq('event_id', futureEvent.id)
+    .eq('user_id', erin.id)
+    .single()
+  check('nobody can mark ghosts before the event day passes', rowAfter?.ghosted === false,
+    selfGhostEarly.error ? '' : 'update went through')
+
+  // A past event, RSVP seeded by the service role, then the author marks it.
+  const { data: pastEvent } = await db
+    .from('events')
+    .insert({
+      community_id: addaB.id,
+      author_id: bob.id,
+      kind: 'movie',
+      title: 'Ghost target',
+      starts_on: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10),
+    })
+    .select()
+    .single()
+  await db.from('event_rsvps').insert({ event_id: pastEvent.id, user_id: erin.id })
+
+  const asBob = await signedInClient(bob)
+  await asBob
+    .from('event_rsvps')
+    .update({ ghosted: true })
+    .eq('event_id', pastEvent.id)
+    .eq('user_id', erin.id)
+  const { data: ghostRow } = await db
+    .from('event_rsvps')
+    .select('ghosted')
+    .eq('event_id', pastEvent.id)
+    .eq('user_id', erin.id)
+    .single()
+  check('the author can mark a no-show after the event', ghostRow?.ghosted === true,
+    `ghosted=${ghostRow?.ghosted}`)
+
+  await asErin2
+    .from('event_rsvps')
+    .update({ ghosted: false })
+    .eq('event_id', pastEvent.id)
+    .eq('user_id', erin.id)
+  const { data: ghostRow2 } = await db
+    .from('event_rsvps')
+    .select('ghosted')
+    .eq('event_id', pastEvent.id)
+    .eq('user_id', erin.id)
+    .single()
+  check('a non-author cannot clear their own ghost mark', ghostRow2?.ghosted === true,
+    'update went through')
+
+  const fb = await asErin2
+    .from('feedback')
+    .insert({ author_id: erin.id, community_id: addaB.id, body: 'rls-check feedback row' })
+  check('a member can send feedback', !fb.error, fb.error?.message ?? '')
+
+  const fbAsAlice = await asAlice.from('feedback').select('body')
+  check(
+    'feedback is invisible to other members',
+    (fbAsAlice.data ?? []).every((r) => r.body !== 'rls-check feedback row'),
+    `saw ${fbAsAlice.data?.length ?? 0} rows`
+  )
+
   console.log('\nAfter joining, Bob’s community becomes visible (the happy path still works):')
   const afterJoin = await asAlice.from('events').select('id, title')
   check(

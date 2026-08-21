@@ -1,59 +1,85 @@
 'use client'
 import { useState } from 'react'
 import { kindOf } from '@/lib/events'
-import { prettyDate, prettyTime } from '@/lib/geo'
-import type { EventRow } from '@/lib/types'
+import {
+  isSafeLink,
+  journeyEmbedUrl,
+  prettyDate,
+  prettyTime,
+  venueSearchUrl,
+} from '@/lib/geo'
+import type { EventRow, Rsvp } from '@/lib/types'
 import { Avatar } from './AppShell'
 
 export default function EventCard({
   event,
+  rsvps,
   myVote,
+  meId,
+  myPin,
   canDelete,
+  canEdit,
   past,
   onVote,
   onDelete,
+  onEdit,
+  onCome,
+  onGhostToggle,
 }: {
   event: EventRow
+  rsvps: Rsvp[]
   myVote: -1 | 1 | 0
+  meId: string
+  myPin: { lat: number; lng: number } | null
   canDelete: boolean
+  canEdit: boolean
   past: boolean
   onVote: (value: 1 | -1) => void
   onDelete: () => void
+  onEdit: () => void
+  onCome: () => Promise<string | null>
+  onGhostToggle: (userId: string, ghosted: boolean) => void
 }) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [confirmingCome, setConfirmingCome] = useState(false)
+  const [coming, setComing] = useState(false)
+  const [comeError, setComeError] = useState<string | null>(null)
+  const [journeyOpen, setJourneyOpen] = useState(false)
+  const [ghostPanel, setGhostPanel] = useState(false)
+
   const meta = kindOf(event.kind)
   const time = prettyTime(event.starts_at)
   const score = event.ups - event.downs
+  const iAmComing = rsvps.some((r) => r.user_id === meId)
+  const isAuthor = event.author_id === meId
+  const ghosts = rsvps.filter((r) => r.ghosted)
+
+  async function come() {
+    setComing(true)
+    const failure = await onCome()
+    setComing(false)
+    if (failure) setComeError(failure)
+    setConfirmingCome(false)
+  }
+
+  const chip =
+    'inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-1 text-xs text-ink transition-colors hover:bg-accent-soft hover:text-accent'
 
   return (
     <article
-      className={`rounded-card border border-line bg-surface p-4 ${past ? 'opacity-75' : ''}`}
+      className={`animate-rise rounded-card border border-line bg-surface p-4 ${past ? 'opacity-80' : ''}`}
     >
       <div className="flex gap-3">
         <div className="flex w-10 shrink-0 flex-col items-center gap-1">
-          <button
-            onClick={() => onVote(1)}
-            aria-label="Up"
-            className={`rounded-md px-1.5 leading-none ${
-              myVote === 1 ? 'text-up' : 'text-muted hover:text-ink'
-            }`}
-          >
+          <button onClick={() => onVote(1)} aria-label="Up"
+            className={`rounded-md px-1.5 leading-none ${myVote === 1 ? 'text-up' : 'text-muted hover:text-ink'}`}>
             ▲
           </button>
-          <span
-            className={`text-sm font-semibold ${
-              score > 0 ? 'text-up' : score < 0 ? 'text-down' : 'text-muted'
-            }`}
-          >
+          <span className={`text-sm font-semibold ${score > 0 ? 'text-up' : score < 0 ? 'text-down' : 'text-muted'}`}>
             {score}
           </span>
-          <button
-            onClick={() => onVote(-1)}
-            aria-label="Down"
-            className={`rounded-md px-1.5 leading-none ${
-              myVote === -1 ? 'text-down' : 'text-muted hover:text-ink'
-            }`}
-          >
+          <button onClick={() => onVote(-1)} aria-label="Down"
+            className={`rounded-md px-1.5 leading-none ${myVote === -1 ? 'text-down' : 'text-muted hover:text-ink'}`}>
             ▼
           </button>
         </div>
@@ -61,53 +87,167 @@ export default function EventCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h3 className="font-semibold">
-              <span aria-hidden className="mr-1">
-                {meta.emoji}
-              </span>
+              <span aria-hidden className="mr-1">{meta.emoji}</span>
               {event.title}
             </h3>
             <span className="rounded-full bg-paper px-2 py-0.5 text-xs text-muted">
-              {prettyDate(event.starts_on)}
-              {time ? ` · ${time}` : ''}
+              {prettyDate(event.starts_on)}{time ? ` · ${time}` : ''}
             </span>
+            {event.edited_at ? <span className="text-[10px] text-muted">edited</span> : null}
           </div>
 
           {event.description ? (
             <p className="mt-2 text-sm whitespace-pre-wrap text-ink">{event.description}</p>
           ) : null}
 
+          {/* Extras — each chip exists only when the author filled it in. */}
+          {(event.venue || event.link || event.pay_link || event.photos_link) ? (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {event.venue ? (
+                <button onClick={() => setJourneyOpen((v) => !v)} className={chip}>
+                  📍 {event.venue} {journeyOpen ? '▴' : '▾'}
+                </button>
+              ) : null}
+              {event.link && isSafeLink(event.link) ? (
+                <a href={event.link} target="_blank" rel="noreferrer noopener" className={chip}>
+                  🎟️ Tickets
+                </a>
+              ) : null}
+              {event.pay_link && isSafeLink(event.pay_link, true) ? (
+                <a href={event.pay_link} target="_blank" rel="noreferrer noopener" className={chip}>
+                  💸 Settle up
+                </a>
+              ) : null}
+              {event.photos_link && isSafeLink(event.photos_link) ? (
+                <a href={event.photos_link} target="_blank" rel="noreferrer noopener" className={chip}>
+                  📷 Photos
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Journey preview: keyless Google embed, loaded only when opened. */}
+          {journeyOpen && event.venue ? (
+            <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
+              <iframe
+                src={journeyEmbedUrl(event.venue, myPin)}
+                title={`Route to ${event.venue}`}
+                className="h-52 w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+              <a
+                href={venueSearchUrl(event.venue)}
+                target="_blank" rel="noreferrer noopener"
+                className="block bg-paper px-3 py-1.5 text-center text-xs text-accent hover:underline"
+              >
+                Open in Google Maps →
+              </a>
+            </div>
+          ) : null}
+
+          {/* Coming — one-time, enforced by the database. */}
+          {!past ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {iAmComing ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent">
+                  ✅ You&apos;re coming
+                </span>
+              ) : confirmingCome ? (
+                <span className="animate-rise inline-flex flex-wrap items-center gap-2 rounded-lg bg-paper px-3 py-2 text-xs">
+                  <span>One-time — no backing out. No-shows get marked 👻.</span>
+                  <button onClick={come} disabled={coming}
+                    className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-50">
+                    {coming ? '…' : "I'm sure"}
+                  </button>
+                  <button onClick={() => setConfirmingCome(false)} className="text-muted hover:text-ink">
+                    Not yet
+                  </button>
+                </span>
+              ) : (
+                <button onClick={() => setConfirmingCome(true)}
+                  className="rounded-full border border-accent px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft">
+                  🙋 I&apos;m coming
+                </button>
+              )}
+              {rsvps.length > 0 ? <ComingFaces rsvps={rsvps} /> : null}
+              {comeError ? <span className="text-xs text-down">{comeError}</span> : null}
+            </div>
+          ) : rsvps.length > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+              <ComingFaces rsvps={rsvps} showGhosts />
+              {isAuthor ? (
+                <button onClick={() => setGhostPanel((v) => !v)} className="text-accent hover:underline">
+                  {ghostPanel ? 'done' : ghosts.length ? 'edit no-shows' : 'mark no-shows'}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Author's after-event attendance panel. */}
+          {ghostPanel && isAuthor && past ? (
+            <div className="animate-rise mt-2 space-y-1 rounded-lg bg-paper p-2">
+              <p className="text-xs text-muted">Who said they&apos;re coming and didn&apos;t show?</p>
+              {rsvps.map((r) => (
+                <label key={r.user_id} className="flex items-center gap-2 py-0.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={r.ghosted}
+                    onChange={(e) => onGhostToggle(r.user_id, e.target.checked)}
+                    className="accent-accent"
+                  />
+                  <Avatar profile={r} size={20} />
+                  <span className="min-w-0 truncate">{r.display_name ?? 'Someone'}</span>
+                  {r.ghosted ? <span aria-hidden>👻</span> : null}
+                </label>
+              ))}
+            </div>
+          ) : null}
+
           <div className="mt-3 flex items-center gap-2 text-xs text-muted">
-            <Avatar
-              profile={{ display_name: event.author_name, avatar_url: event.author_avatar }}
-              size={20}
-            />
+            <Avatar profile={{ display_name: event.author_name, avatar_url: event.author_avatar }} size={20} />
             <span>{event.author_name ?? 'Someone'}</span>
-            {event.ups + event.downs > 0 ? (
-              <span>
-                · {event.ups} up, {event.downs} down
-              </span>
-            ) : null}
-            {canDelete ? (
-              <span className="ml-auto">
-                {confirming ? (
+            {event.ups + event.downs > 0 ? <span>· {event.ups} up, {event.downs} down</span> : null}
+            <span className="ml-auto flex items-center gap-3">
+              {canEdit && !past ? (
+                <button onClick={onEdit} className="hover:text-ink">Edit</button>
+              ) : null}
+              {canDelete ? (
+                confirmingDelete ? (
                   <span className="flex items-center gap-2">
-                    <button onClick={onDelete} className="font-medium text-down">
-                      Delete
-                    </button>
-                    <button onClick={() => setConfirming(false)} className="hover:text-ink">
-                      Keep
-                    </button>
+                    <button onClick={onDelete} className="font-medium text-down">Delete</button>
+                    <button onClick={() => setConfirmingDelete(false)} className="hover:text-ink">Keep</button>
                   </span>
                 ) : (
-                  <button onClick={() => setConfirming(true)} className="hover:text-ink">
-                    Remove
-                  </button>
-                )}
-              </span>
-            ) : null}
+                  <button onClick={() => setConfirmingDelete(true)} className="hover:text-ink">Remove</button>
+                )
+              ) : null}
+            </span>
           </div>
         </div>
       </div>
     </article>
+  )
+}
+
+function ComingFaces({ rsvps, showGhosts = false }: { rsvps: Rsvp[]; showGhosts?: boolean }) {
+  const shown = rsvps.slice(0, 6)
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="flex -space-x-1.5">
+        {shown.map((r) => (
+          <span key={r.user_id} className={`relative rounded-full ring-2 ring-surface ${showGhosts && r.ghosted ? 'opacity-50' : ''}`}
+            title={`${r.display_name ?? 'Someone'}${showGhosts && r.ghosted ? ' — ghosted 👻' : ''}`}>
+            <Avatar profile={r} size={20} />
+            {showGhosts && r.ghosted ? (
+              <span className="absolute -right-1 -top-1 text-[10px]">👻</span>
+            ) : null}
+          </span>
+        ))}
+      </span>
+      <span className="text-xs text-muted">
+        {rsvps.length} coming{rsvps.length > shown.length ? ` (+${rsvps.length - shown.length})` : ''}
+      </span>
+    </span>
   )
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { CommunityMember } from '@/lib/types'
-import { fanOutOffsets, hasPin } from '@/lib/geo'
+import { fanOutOffsets, hasPin, isTodayOrLater } from '@/lib/geo'
 
 type Props = {
   members: CommunityMember[]
@@ -32,13 +32,14 @@ function escapeHtml(value: string): string {
  */
 function pinHtml(member: CommunityMember, isMe: boolean): string {
   const name = escapeHtml(member.display_name)
+  const away = member.away_until && isTodayOrLater(member.away_until)
   const inner = member.avatar_url
     ? `<img src="${escapeHtml(member.avatar_url)}" alt="${name}" />`
     : `<span class="adda-pin-fallback">${escapeHtml(member.display_name.charAt(0).toUpperCase() || '?')}</span>`
   const badge = member.emoji
     ? `<span class="adda-pin-emoji">${escapeHtml(member.emoji)}</span>`
     : ''
-  return `<div class="adda-pin${isMe ? ' is-me' : ''}" title="${name}">${inner}${badge}</div>`
+  return `<div class="adda-pin${isMe ? ' is-me' : ''}${away ? ' is-away' : ''}" title="${name}${away ? ' (away)' : ''}">${inner}${badge}</div>`
 }
 
 export default function MapCanvas({

@@ -75,3 +75,47 @@ export function todayISO(): string {
   const off = d.getTimezoneOffset()
   return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10)
 }
+
+/** Great-circle distance in km between two pins. */
+export function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const rad = Math.PI / 180
+  const dLat = (bLat - aLat) * rad
+  const dLng = (bLng - aLng) * rad
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2
+  return 6371 * 2 * Math.asin(Math.sqrt(h))
+}
+
+export function prettyKm(km: number): string {
+  if (km < 1) return `${Math.round(km * 1000)} m`
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`
+}
+
+/**
+ * Keyless Google Maps directions embed — the legacy public endpoint, no API
+ * key, no billing. Unofficial, so everywhere we render it we keep a plain
+ * directions link beside it as the fallback if Google ever retires it.
+ */
+export function journeyEmbedUrl(venue: string, from?: { lat: number; lng: number } | null): string {
+  const daddr = encodeURIComponent(venue)
+  if (from) return `https://maps.google.com/maps?saddr=${from.lat},${from.lng}&daddr=${daddr}&output=embed`
+  return `https://maps.google.com/maps?q=${daddr}&output=embed`
+}
+
+export function venueSearchUrl(venue: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue)}`
+}
+
+/** Only ever render member-supplied URLs that are plainly http(s) — or UPI for the pay link. */
+export function isSafeLink(url: string, allowUpi = false): boolean {
+  const u = url.trim()
+  if (/^https?:\/\/.+/i.test(u)) return true
+  if (allowUpi && /^upi:\/\/pay\?.+/i.test(u)) return true
+  return false
+}
+
+/** Local YYYY-MM-DD comparison helper: is this date today or later? */
+export function isTodayOrLater(iso: string): boolean {
+  return iso >= todayISO()
+}

@@ -9,6 +9,7 @@ export type Profile = {
   lat: number | null
   lng: number | null
   area_label: string | null
+  away_until: string | null
   created_at: string
   updated_at: string
 }
@@ -37,6 +38,7 @@ export type CommunityMember = {
   lat: number | null
   lng: number | null
   area_label: string | null
+  away_until: string | null
 }
 
 export type MyCommunity = Community & { role: Role }
@@ -53,6 +55,11 @@ export type EventRow = {
   starts_at: string | null
   ups: number
   downs: number
+  venue: string | null
+  link: string | null
+  pay_link: string | null
+  photos_link: string | null
+  edited_at: string | null
   created_at: string
   author_name: string | null
   author_avatar: string | null
@@ -68,4 +75,21 @@ export type Invite = {
   expires_at: string
   revoked: boolean
   created_at: string
+}
+
+export type Rsvp = {
+  event_id: string
+  user_id: string
+  ghosted: boolean
+  created_at: string
+  display_name: string | null
+  avatar_url: string | null
+}
+
+export type Ghoster = {
+  community_id: string
+  user_id: string
+  display_name: string | null
+  avatar_url: string | null
+  ghost_count: number
 }

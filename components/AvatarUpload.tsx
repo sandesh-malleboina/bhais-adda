@@ -4,11 +4,11 @@ import { supabase } from '@/lib/supabase/browser'
 import { Avatar } from './AppShell'
 
 /**
- * Squares and shrinks the picture to 256px in the browser before upload — a
- * 4 MB phone photo becomes roughly 25 KB, which is what keeps us inside the
+ * Squares and shrinks the picture to 192px in the browser before upload — a
+ * 4 MB phone photo becomes roughly 12 KB, which is what keeps us inside the
  * Supabase free storage tier and makes the map load fast.
  */
-async function toSquareJpeg(file: File, size = 256): Promise<Blob> {
+async function toSquareJpeg(file: File, size = 192): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -29,7 +29,7 @@ async function toSquareJpeg(file: File, size = 256): Promise<Blob> {
   )
   bitmap.close()
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Encode failed'))), 'image/jpeg', 0.85)
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Encode failed'))), 'image/jpeg', 0.8)
   )
 }
 
@@ -110,7 +110,7 @@ export default function AvatarUpload({
             </button>
           ) : null}
         </div>
-        <p className="text-xs text-muted">Squared and shrunk to 256px in your browser.</p>
+        <p className="text-xs text-muted">Squared and shrunk in your browser — ~12 KB.</p>
         {error ? <p className="text-xs text-down">{error}</p> : null}
       </div>
       <input

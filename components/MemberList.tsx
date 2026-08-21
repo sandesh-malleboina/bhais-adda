@@ -1,25 +1,38 @@
 'use client'
 import { useMemo, useState } from 'react'
 import type { CommunityMember } from '@/lib/types'
-import { hasPin } from '@/lib/geo'
+import { hasPin, haversineKm, isTodayOrLater, prettyKm } from '@/lib/geo'
 import { Avatar } from './AppShell'
 
 export default function MemberList({
   members,
   meId,
+  myPin,
   onPick,
 }: {
   members: CommunityMember[]
   meId: string
+  myPin: { lat: number; lng: number } | null
   onPick: (member: CommunityMember) => void
 }) {
   const [query, setQuery] = useState('')
 
+  const kmOf = (m: CommunityMember): number | null =>
+    myPin && hasPin(m) && m.user_id !== meId
+      ? haversineKm(myPin.lat, myPin.lng, m.lat as number, m.lng as number)
+      : null
+
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
+    // You first, then nearest first, pinless people at the end.
     const sorted = [...members].sort((a, b) => {
       if (a.user_id === meId) return -1
       if (b.user_id === meId) return 1
+      const ka = kmOf(a)
+      const kb = kmOf(b)
+      if (ka != null && kb != null) return ka - kb
+      if (ka != null) return -1
+      if (kb != null) return 1
       return a.display_name.localeCompare(b.display_name)
     })
     if (!q) return sorted
@@ -64,7 +77,14 @@ export default function MemberList({
                   {member.status || member.area_label || (hasPin(member) ? 'On the map' : 'No pin yet')}
                 </span>
               </span>
-              {!hasPin(member) ? <span className="text-[10px] text-muted">no pin</span> : null}
+              {member.away_until && isTodayOrLater(member.away_until) ? (
+                <span className="text-xs" title={`Away till ${member.away_until}`}>✈️</span>
+              ) : null}
+              {kmOf(member) != null ? (
+                <span className="text-[10px] text-muted">{prettyKm(kmOf(member) as number)}</span>
+              ) : !hasPin(member) ? (
+                <span className="text-[10px] text-muted">no pin</span>
+              ) : null}
             </button>
           </li>
         ))}
