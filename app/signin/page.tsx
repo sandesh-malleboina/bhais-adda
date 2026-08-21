@@ -50,6 +50,10 @@ export default function SignInPage() {
               Signing in is not joining. You still need an invite link from a community leader — there
               is no sign-up here.
             </p>
+            <p className="mt-6 flex justify-center gap-4 text-xs text-muted">
+              <a href="/privacy" className="hover:text-ink">Privacy</a>
+              <a href="/terms" className="hover:text-ink">Terms</a>
+            </p>
           </>
         ) : (
           <p className="mt-8 rounded-card border border-line bg-surface p-4 text-sm text-muted">

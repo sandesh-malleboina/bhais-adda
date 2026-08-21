@@ -67,27 +67,48 @@ single most common failure.
    - **Audience / User type:** **External**
    - **Developer contact:** your email
    - Save through to the end.
-5. Go to **Audience** in that same section and click **Publish app** →
-   confirm. This matters: while the app is in *Testing*, only emails you add
-   one-by-one as test users can sign in, capped at 100. Publishing removes that.
-   Because you're only asking for name and email, Google does **not** review
-   anything — there's no waiting.
-6. Go to **Clients** → **Create client**
+5. Go to **Developer contact information** and put `owner@example.com` in
+   **Email addresses**. **Save.** This is a required field, and leaving it blank
+   is what produces *"Your app's OAuth configuration is incomplete."*
+6. **Stay in Testing. Do not try to publish.** See "Why not publish" below.
+   Instead, go to **Audience → Test users → Add users** and add the Gmail address
+   of every person you invite. Up to 100. Nobody outside that list can sign in.
+7. Go to **Clients** → **Create client**
    (**https://console.cloud.google.com/auth/clients**):
    - **Application type:** `Web application`
    - **Name:** `bhais-adda web`
-   - Under **Authorised JavaScript origins**, add these two:
-     ```
-     http://localhost:3001
-     http://localhost:3000
-     ```
-   - Under **Authorised redirect URIs**, add exactly this one line:
+   - **Authorised JavaScript origins: leave completely empty.** Your site never
+     talks to Google — Supabase does — so there is no browser origin to authorise.
+   - Under **Authorised redirect URIs**, add exactly this one line and nothing else:
      ```
      https://csnobfftddxvuykwdmyn.supabase.co/auth/v1/callback
      ```
    - **Create**
-7. A box pops up with **Client ID** and **Client secret**. Keep it open, or copy
+8. A box pops up with **Client ID** and **Client secret**. Keep it open, or copy
    both somewhere for the next step.
+
+### Why not publish
+
+Publishing an External app requires a home page, a privacy policy and a terms
+URL, all on an **Authorized Domain**. Google validates those against the Public
+Suffix List, and `vercel.app` is on it — you do not own `vercel.app`, so Google
+will not accept it no matter what you put in the box. Publishing therefore needs
+a domain you actually own, which costs money.
+
+Testing mode has no such requirement, and it costs nothing. The only price is
+adding each friend's Gmail as a test user before they can sign in — which is one
+extra step next to the invite link you were already sending them by hand.
+
+Your session won't expire weekly, either: Google's 7-day testing-mode refresh
+token only governs Google's own tokens, and Supabase issues its own session after
+the one-time exchange.
+
+If you later want to open it up, buy a domain (about ₹900/year), point it at
+Vercel, register it as an Authorized Domain, and use these two pages that already
+exist and are live:
+
+- https://bhais-adda.vercel.app/privacy
+- https://bhais-adda.vercel.app/terms
 
 If you ever see the error `redirect_uri_mismatch`, it is always step 6's redirect
 URI. Compare it character by character with the line above.
@@ -102,13 +123,15 @@ URI. Compare it character by character with the line above.
 
 1. Open **https://supabase.com/dashboard/project/csnobfftddxvuykwdmyn/auth/url-configuration**
 2. **Site URL:** `http://localhost:3001`
-3. Under **Redirect URLs**, add each of these:
+3. Under **Redirect URLs**, add each of these three:
    ```
    http://localhost:3001/**
    http://localhost:3000/**
+   https://bhais-adda.vercel.app/**
    ```
-   (Both local ports, because `next dev` moves to 3001 when something already
-   holds 3000. Add your Vercel URL here later, in step 7.)
+   The two local ports because `next dev` moves to 3001 when something already
+   holds 3000. **The third one is required or sign-in on the live site will
+   fail** — the site is already deployed.
 
 ## 6 · Run it
 
@@ -139,21 +162,22 @@ Want the map to look alive while you're still building?
 They're real auth accounts with random passwords — delete them later from
 Authentication → Users by filtering for `@bhais-adda.test`.
 
-## 7 · Vercel (5 min, when you're ready to share it)
+## 7 · Vercel — already done
 
-1. Make a **private** GitHub repo and push this folder to it.
-2. **https://vercel.com/new** → sign in with GitHub → import the repo.
-3. Before deploying, add the four environment variables from `.env.local` — but
-   set `NEXT_PUBLIC_SITE_URL` to your Vercel URL instead of localhost.
-4. Deploy. You'll get something like `bhais-adda.vercel.app`.
-5. Two things to go back and add:
-   - Supabase → URL Configuration → Redirect URLs: `https://your-app.vercel.app/**`
-   - Google → Clients → your client → Authorised JavaScript origins:
-     `https://your-app.vercel.app`
+Live at **https://bhais-adda.vercel.app**, deployed to your personal
+`sandesh-malleboina's projects` scope (not the Plum work team), on the free Hobby plan.
+All four environment variables are set for Production and Preview. `vercel.json`
+registers a daily cron on `/api/ping` so the Supabase project never hits its
+seven-day inactivity pause.
 
-Hobby plan, no credit card, no overage billing. `vercel.json` already registers a
-daily cron on `/api/ping` so the Supabase project never hits its seven-day
-inactivity pause.
+To ship a change later:
+
+```bash
+cd ~/Desktop/MAP_PROJ && vercel deploy --prod
+```
+
+The one thing still outstanding is adding `https://bhais-adda.vercel.app/**` to
+the Supabase redirect list in step 5.
 
 ## 8 · Let Claude drive Supabase next time
 
