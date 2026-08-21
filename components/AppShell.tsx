@@ -57,8 +57,18 @@ export default function AppShell({
   const router = useRouter()
   const pathname = usePathname()
   const { user, loading } = useSession()
-  const { profile, loading: profileLoading, reload: reloadProfile } = useProfile(user?.id)
-  const { communities, loading: commLoading, reload: reloadCommunities } = useMyCommunities(user?.id)
+  const {
+    profile,
+    loading: profileLoading,
+    error: profileError,
+    reload: reloadProfile,
+  } = useProfile(user?.id)
+  const {
+    communities,
+    loading: commLoading,
+    error: commError,
+    reload: reloadCommunities,
+  } = useMyCommunities(user?.id)
   const { isAdmin, loading: adminLoading } = useIsAdmin(user?.id)
   const [slug, setSlug] = useState<string | null>(null)
 
@@ -89,10 +99,13 @@ export default function AppShell({
     if (!profile) router.replace('/me?onboarding=1')
   }, [loading, profileLoading, user, profile, allowNoProfile, router])
 
+  const dataError = profileError ?? commError
+
   if (!isConfigured) return <SetupNotice />
+  if (dataError) return <LoadFailed message={dataError} />
   if (loading || !user) return <FullPage label="Checking your sign-in…" />
-  if (profileLoading || commLoading) return <FullPage label="Loading your adda…" />
-  if (!profile && !allowNoProfile) return <FullPage label="Taking you to your profile…" />
+  if (profileLoading || commLoading) return <SlowLoad label="Loading your adda…" />
+  if (!profile && !allowNoProfile) return <SlowLoad label="Taking you to your profile…" />
 
   const ctx: Adda = {
     userId: user.id,
@@ -250,6 +263,79 @@ SUPER_ADMIN_EMAILS=you@gmail.com`}
         The full walkthrough is in <code className="rounded bg-surface px-1 py-0.5">SPEC.md</code>{' '}
         under “Setup checklist”.
       </p>
+    </div>
+  )
+}
+
+/**
+ * A spinner that admits defeat. Whatever the underlying cause, an endless
+ * spinner tells the user nothing — after a few seconds this offers a way out
+ * and something to report.
+ */
+function SlowLoad({ label }: { label: string }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 6000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  if (!slow) return <FullPage label={label} />
+
+  return (
+    <div className="mx-auto grid max-w-sm gap-3 px-6 py-24 text-center">
+      <div className="text-4xl">🐌</div>
+      <h1 className="font-semibold">This is taking longer than it should</h1>
+      <p className="text-sm text-muted">
+        Still stuck on “{label}”. Usually a reload fixes it. If it keeps happening, your Supabase
+        project may be paused — open its dashboard and resume it.
+      </p>
+      <div className="flex justify-center gap-2">
+        <button
+          onClick={() => window.location.reload()}
+          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+        >
+          Reload
+        </button>
+        <button
+          onClick={async () => {
+            await supabase.auth.signOut()
+            window.location.href = '/signin'
+          }}
+          className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function LoadFailed({ message }: { message: string }) {
+  return (
+    <div className="mx-auto grid max-w-md gap-3 px-6 py-24 text-center">
+      <div className="text-4xl">😕</div>
+      <h1 className="font-semibold">Couldn&apos;t load your adda</h1>
+      <p className="text-sm text-muted">The database said:</p>
+      <pre className="overflow-x-auto rounded-card border border-line bg-surface p-3 text-left text-xs">
+        {message}
+      </pre>
+      <div className="flex justify-center gap-2">
+        <button
+          onClick={() => window.location.reload()}
+          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+        >
+          Try again
+        </button>
+        <button
+          onClick={async () => {
+            await supabase.auth.signOut()
+            window.location.href = '/signin'
+          }}
+          className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper"
+        >
+          Sign out
+        </button>
+      </div>
     </div>
   )
 }

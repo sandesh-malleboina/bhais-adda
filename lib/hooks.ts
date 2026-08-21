@@ -28,6 +28,7 @@ export function useSession() {
 export function useProfile(userId?: string | null) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     if (!userId) {
@@ -35,9 +36,20 @@ export function useProfile(userId?: string | null) {
       setLoading(false)
       return
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    setProfile((data as Profile | null) ?? null)
-    setLoading(false)
+    // try/finally, so a thrown error can never leave the app on a spinner.
+    try {
+      const { data, error: err } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle()
+      setError(err ? err.message : null)
+      setProfile((data as Profile | null) ?? null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your profile')
+    } finally {
+      setLoading(false)
+    }
   }, [userId])
 
   useEffect(() => {
@@ -45,12 +57,13 @@ export function useProfile(userId?: string | null) {
     void reload()
   }, [reload])
 
-  return { profile, loading, reload }
+  return { profile, loading, error, reload }
 }
 
 export function useMyCommunities(userId?: string | null) {
   const [communities, setCommunities] = useState<MyCommunity[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     if (!userId) {
@@ -58,18 +71,27 @@ export function useMyCommunities(userId?: string | null) {
       setLoading(false)
       return
     }
-    const { data } = await supabase
-      .from('memberships')
-      .select('role, communities!inner(*)')
-      .eq('user_id', userId)
+    try {
+      const { data, error: err } = await supabase
+        .from('memberships')
+        .select('role, communities!inner(*)')
+        .eq('user_id', userId)
 
-    const rows = (data ?? []) as unknown as { role: 'leader' | 'member'; communities: MyCommunity }[]
-    setCommunities(
-      rows
-        .map((r) => ({ ...r.communities, role: r.role }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-    )
-    setLoading(false)
+      setError(err ? err.message : null)
+      const rows = (data ?? []) as unknown as {
+        role: 'leader' | 'member'
+        communities: MyCommunity
+      }[]
+      setCommunities(
+        rows
+          .map((r) => ({ ...r.communities, role: r.role }))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your communities')
+    } finally {
+      setLoading(false)
+    }
   }, [userId])
 
   useEffect(() => {
@@ -77,7 +99,7 @@ export function useMyCommunities(userId?: string | null) {
     void reload()
   }, [reload])
 
-  return { communities, loading, reload }
+  return { communities, loading, error, reload }
 }
 
 /**
