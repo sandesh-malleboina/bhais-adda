@@ -8,6 +8,7 @@ import AvatarUpload from '@/components/AvatarUpload'
 import EmojiGrid from '@/components/EmojiGrid'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
+import type { CommunityMember } from '@/lib/types'
 
 const PinPicker = dynamic(() => import('@/components/PinPicker'), {
   ssr: false,
@@ -91,21 +92,65 @@ function MeView() {
     if (isOnboarding) router.replace('/')
   }
 
-  async function leave(communityId: string, role: string) {
-    // A community with no leader can never invite anyone again, so the last
-    // leader is not allowed to walk out of it.
-    if (role === 'leader') {
-      const { data: leaders } = await supabase
-        .from('memberships')
-        .select('user_id')
-        .eq('community_id', communityId)
-        .eq('role', 'leader')
-      if ((leaders?.length ?? 0) <= 1) {
-        setError('You’re the only leader here. Make someone else a leader first (Admin tab).')
-        return
+  const [leaveFlow, setLeaveFlow] = useState<{
+    communityId: string
+    stage: 'deleting-confirm' | 'pick-successor'
+    members: CommunityMember[]
+  } | null>(null)
+
+  async function leave(communityId: string, confirmed = false) {
+    setError(null)
+    // Sole member + leader: leaving deletes the whole adda — say so before doing it.
+    if (!confirmed) {
+      const mine = communities.find((c) => c.id === communityId)
+      if (mine?.role === 'leader') {
+        const { count } = await supabase
+          .from('memberships')
+          .select('*', { count: 'exact', head: true })
+          .eq('community_id', communityId)
+        if ((count ?? 0) <= 1) {
+          if (!window.confirm(`You're the only one in ${mine.name}. Leaving deletes it — plans and all. Sure?`)) return
+        }
       }
     }
-    await supabase.from('memberships').delete().eq('community_id', communityId).eq('user_id', userId)
+    const { data, error: err } = await supabase.rpc('leave_community', { p_community: communityId })
+    if (err) {
+      setError(err.message)
+      return
+    }
+    if (data?.ok) {
+      setLeaveFlow(null)
+      await reloadCommunities()
+      return
+    }
+    if (data?.reason === 'transfer_first') {
+      // Leader with members: they must hand the adda to someone on the way out.
+      const { data: rows } = await supabase
+        .from('community_members')
+        .select('*')
+        .eq('community_id', communityId)
+      setLeaveFlow({
+        communityId,
+        stage: 'pick-successor',
+        members: ((rows as CommunityMember[]) ?? []).filter((m) => m.user_id !== userId),
+      })
+    } else {
+      setError('Couldn’t leave — try again.')
+    }
+  }
+
+  async function leaveAndTransfer(communityId: string, successor: string) {
+    setError(null)
+    const { data, error: err } = await supabase.rpc('transfer_leadership', {
+      p_community: communityId,
+      p_new_leader: successor,
+      p_leave: true,
+    })
+    if (err || !data?.ok) {
+      setError(err?.message ?? 'Transfer failed — try again.')
+      return
+    }
+    setLeaveFlow(null)
     await reloadCommunities()
   }
 
@@ -275,7 +320,7 @@ function MeView() {
                 Plans
               </Link>
               <button
-                onClick={() => void leave(community.id, community.role)}
+                onClick={() => void leave(community.id)}
                 className="rounded-full px-2 py-1.5 text-sm text-muted hover:text-down"
               >
                 Leave
@@ -283,6 +328,24 @@ function MeView() {
             </div>
           ))
         )}
+        {leaveFlow?.stage === 'pick-successor' ? (
+          <div className="animate-rise space-y-2 rounded-card border border-line bg-surface p-3">
+            <p className="text-sm font-medium">You&apos;re the leader — hand it to someone first</p>
+            <p className="text-xs text-muted">Pick the next leader; you leave in the same step.</p>
+            {leaveFlow.members.map((m) => (
+              <button
+                key={m.user_id}
+                onClick={() => void leaveAndTransfer(leaveFlow.communityId, m.user_id)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-paper"
+              >
+                👑 <span className="truncate">{m.display_name}</span>
+              </button>
+            ))}
+            <button onClick={() => setLeaveFlow(null)} className="text-xs text-muted hover:text-ink">
+              Cancel — staying after all
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section className="rounded-card border border-line bg-surface p-4">

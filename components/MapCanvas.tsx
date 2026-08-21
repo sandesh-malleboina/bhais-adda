@@ -72,6 +72,19 @@ export default function MapCanvas({
     const pins = pinnedRef.current
     const { center: c, zoom: z, fitKey: key } = viewRef.current
     if (fittedFor.current === key) return
+    // If they left the map somewhere last time, go back there instead of
+    // re-framing — people build muscle memory for "their" view.
+    try {
+      const saved = window.localStorage.getItem(`adda.mapview.${key}`)
+      if (saved) {
+        const v = JSON.parse(saved) as { lat: number; lng: number; z: number }
+        fittedFor.current = key
+        instance.setView([v.lat, v.lng], v.z, { animate: false })
+        return
+      }
+    } catch {
+      /* corrupted storage — fall through to auto-fit */
+    }
     if (pins.length > 1) {
       fittedFor.current = key
       instance.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng] as [number, number])), {
@@ -106,6 +119,17 @@ export default function MapCanvas({
     }).addTo(instance)
     layer.current = L.layerGroup().addTo(instance)
     instance.on('click', () => select.current(null))
+    instance.on('moveend', () => {
+      try {
+        const center = instance.getCenter()
+        window.localStorage.setItem(
+          `adda.mapview.${viewRef.current.fitKey}`,
+          JSON.stringify({ lat: center.lat, lng: center.lng, z: instance.getZoom() })
+        )
+      } catch {
+        /* private browsing */
+      }
+    })
     map.current = instance
 
     // Leaflet measures its container once, at construction. Inside a flex

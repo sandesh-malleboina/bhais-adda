@@ -19,17 +19,22 @@ export default function PinPicker({
   lng,
   fallbackCenter,
   onChange,
+  onZoomChange,
 }: {
   lat: number | null
   lng: number | null
   fallbackCenter: [number, number]
   onChange: (lat: number, lng: number, suggestedLabel?: string) => void
+  /** Fires with the map's zoom whenever it settles — used to store a community's opening zoom. */
+  onZoomChange?: (zoom: number) => void
 }) {
   const holder = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const marker = useRef<L.Marker | null>(null)
   const emit = useRef(onChange)
   emit.current = onChange
+  const emitZoom = useRef(onZoomChange)
+  emitZoom.current = onZoomChange
 
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<Hit[]>([])
@@ -64,6 +69,7 @@ export default function PinPicker({
       emit.current(Number(event.latlng.lat.toFixed(6)), Number(event.latlng.lng.toFixed(6)))
     })
 
+    instance.on('zoomend moveend', () => emitZoom.current?.(instance.getZoom()))
     map.current = instance
     marker.current = pin
 

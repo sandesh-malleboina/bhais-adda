@@ -226,6 +226,7 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
   const [members, setMembers] = useState<CommunityMember[]>([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -233,7 +234,11 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
       .from('community_members')
       .select('*')
       .eq('community_id', community.id)
-    setMembers((data as CommunityMember[]) ?? [])
+    const rows = (data as CommunityMember[]) ?? []
+    rows.sort((a, b) =>
+      a.role === b.role ? a.display_name.localeCompare(b.display_name) : a.role === 'leader' ? -1 : 1
+    )
+    setMembers(rows)
     setLoading(false)
   }, [community.id])
 
@@ -241,12 +246,13 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
     if (open) void load()
   }, [open, load])
 
-  async function setRole(userId: string, role: 'leader' | 'member') {
-    await supabase
-      .from('memberships')
-      .update({ role })
-      .eq('community_id', community.id)
-      .eq('user_id', userId)
+  async function makeLeader(userId: string) {
+    setError(null)
+    const { data, error: err } = await supabase.rpc('transfer_leadership', {
+      p_community: community.id,
+      p_new_leader: userId,
+    })
+    if (err || !data?.ok) setError(err?.message ?? `Couldn't transfer (${data?.reason}).`)
     await load()
   }
 
@@ -259,11 +265,15 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
     await load()
   }
 
+  const leader = members.find((m) => m.role === 'leader')
+
   return (
     <div className="rounded-card border border-line bg-surface p-4">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between">
         <span className="font-medium">{community.name}</span>
-        <span className="text-xs text-muted">{open ? 'Hide' : 'Manage people'}</span>
+        <span className="text-xs text-muted">
+          {leader ? `led by ${leader.display_name}` : ''} {open ? '· hide' : '· manage'}
+        </span>
       </button>
 
       {open ? (
@@ -276,14 +286,17 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
                 {member.display_name}
                 {member.user_id === meId ? <span className="text-muted"> (you)</span> : null}
               </span>
-              <span className="text-xs text-muted">{member.role}</span>
-              {member.user_id === meId ? null : (
+              {member.role === 'leader' ? (
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                  leader
+                </span>
+              ) : (
                 <>
                   <button
-                    onClick={() => void setRole(member.user_id, member.role === 'leader' ? 'member' : 'leader')}
+                    onClick={() => void makeLeader(member.user_id)}
                     className="rounded-full border border-line px-2 py-1 text-xs hover:bg-paper"
                   >
-                    {member.role === 'leader' ? 'Demote' : 'Make leader'}
+                    Make leader
                   </button>
                   <button
                     onClick={() => void remove(member.user_id)}
@@ -298,6 +311,10 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
           {!loading && members.length === 0 ? (
             <p className="text-sm text-muted">Nobody has completed a profile here yet.</p>
           ) : null}
+          {error ? <p className="text-xs text-down">{error}</p> : null}
+          <p className="pt-1 text-xs text-muted">
+            One leader per adda — &ldquo;Make leader&rdquo; automatically steps the current one down.
+          </p>
         </div>
       ) : null}
     </div>

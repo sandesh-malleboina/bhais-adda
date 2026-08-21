@@ -180,3 +180,18 @@ export function recallCommunity(): string | null {
     return null
   }
 }
+
+/** Silently refetch when the user comes back to the tab/app — no stale plans. */
+export function useRefetchOnFocus(refetch: () => void) {
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refetch()
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [refetch])
+}

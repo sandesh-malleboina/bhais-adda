@@ -30,7 +30,7 @@ export default function SignInPage() {
   return (
     <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm text-center">
-        <div className="text-5xl">🛺</div>
+        <div className="text-5xl">🏍️</div>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">Bhai&apos;s Adda</h1>
         <p className="mt-2 text-sm text-muted">
           A private map of where the bhais stay, and what we&apos;re planning next.
@@ -54,6 +54,7 @@ export default function SignInPage() {
               <a href="/privacy" className="hover:text-ink">Privacy</a>
               <a href="/terms" className="hover:text-ink">Terms</a>
             </p>
+            <p className="mt-4 text-xs text-muted/80">made by ~sandesh ❤️</p>
           </>
         ) : (
           <p className="mt-8 rounded-card border border-line bg-surface p-4 text-sm text-muted">

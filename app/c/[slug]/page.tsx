@@ -8,7 +8,8 @@ import EventCard from '@/components/EventCard'
 import EventComposer, { type NewEvent } from '@/components/EventComposer'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
-import { hasPin, todayISO } from '@/lib/geo'
+import { useRefetchOnFocus } from '@/lib/hooks'
+import { hasPin, isThisWeekend, todayISO } from '@/lib/geo'
 import type { EventRow, Ghoster, Rsvp } from '@/lib/types'
 
 export default function BoardPage() {
@@ -38,6 +39,7 @@ function Board({ slug }: { slug: string | null }) {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('upcoming')
   const [sort, setSort] = useState<Sort>('date')
+  const [weekendOnly, setWeekendOnly] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
 
   const myPin = profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
@@ -94,6 +96,8 @@ function Board({ slug }: { slug: string | null }) {
   useEffect(() => {
     void load()
   }, [load])
+
+  useRefetchOnFocus(load)
 
   async function post(draft: NewEvent): Promise<string | null> {
     if (!community) return 'No community selected.'
@@ -168,7 +172,8 @@ function Board({ slug }: { slug: string | null }) {
 
   const today = todayISO()
   const { upcoming, older } = useMemo(() => {
-    const up = events.filter((e) => e.starts_on >= today)
+    let up = events.filter((e) => e.starts_on >= today)
+    if (weekendOnly) up = up.filter((e) => isThisWeekend(e.starts_on))
     const old = events.filter((e) => e.starts_on < today)
     up.sort((a, b) =>
       sort === 'top'
@@ -177,7 +182,7 @@ function Board({ slug }: { slug: string | null }) {
     )
     old.sort((a, b) => b.starts_on.localeCompare(a.starts_on))
     return { upcoming: up, older: old }
-  }, [events, today, sort])
+  }, [events, today, sort, weekendOnly])
 
   if (!community) {
     return (
@@ -228,12 +233,22 @@ function Board({ slug }: { slug: string | null }) {
           </button>
         ))}
         {tab === 'upcoming' ? (
-          <button
-            onClick={() => setSort((s) => (s === 'date' ? 'top' : 'date'))}
-            className="ml-auto rounded-full px-3 py-1 text-xs text-muted hover:text-ink"
-          >
-            {sort === 'date' ? 'Sort by top' : 'Sort by date'}
-          </button>
+          <span className="ml-auto flex items-center gap-1">
+            <button
+              onClick={() => setWeekendOnly((v) => !v)}
+              className={`rounded-full px-3 py-1 text-xs transition-colors ${
+                weekendOnly ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'
+              }`}
+            >
+              This weekend
+            </button>
+            <button
+              onClick={() => setSort((s) => (s === 'date' ? 'top' : 'date'))}
+              className="rounded-full px-3 py-1 text-xs text-muted hover:text-ink"
+            >
+              {sort === 'date' ? 'Sort by top' : 'Sort by date'}
+            </button>
+          </span>
         ) : null}
       </div>
 

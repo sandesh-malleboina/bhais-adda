@@ -163,7 +163,7 @@ function NavBar({
     <header className="sticky top-0 z-[600] border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-3">
         <Link href="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
-          <span aria-hidden className="text-lg">🛺</span>
+          <span aria-hidden className="text-lg">🏍️</span>
           <span className="hidden sm:inline">Bhai&apos;s Adda</span>
         </Link>
         <nav className="hidden flex-1 items-center gap-1 sm:flex">

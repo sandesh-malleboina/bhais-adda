@@ -9,14 +9,19 @@ export default function MemberCard({
   isMe,
   myPin,
   shareSlug,
+  canKick,
+  onKick,
   onClose,
 }: {
   member: CommunityMember
   isMe: boolean
   myPin: { lat: number; lng: number } | null
   shareSlug: string | null
+  canKick: boolean
+  onKick: () => void
   onClose: () => void
 }) {
+  const [kickArmed, setKickArmed] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   const away = member.away_until && isTodayOrLater(member.away_until)
@@ -99,6 +104,22 @@ export default function MemberCard({
           ✕
         </button>
       </div>
+
+      {canKick && !isMe ? (
+        <div className="mt-2 text-right text-xs">
+          {kickArmed ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="text-muted">Remove from this adda?</span>
+              <button onClick={onKick} className="font-medium text-down">Remove</button>
+              <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">Keep</button>
+            </span>
+          ) : (
+            <button onClick={() => setKickArmed(true)} className="text-muted hover:text-down">
+              Remove member…
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {hasPin(member) ? (
         <div className="mt-3 flex gap-2">

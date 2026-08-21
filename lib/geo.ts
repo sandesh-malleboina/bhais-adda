@@ -119,3 +119,85 @@ export function isSafeLink(url: string, allowUpi = false): boolean {
 export function isTodayOrLater(iso: string): boolean {
   return iso >= todayISO()
 }
+
+/** "today" / "tomorrow" / "in 5 days" / "3 days ago" — nobody does date math. */
+export function relativeDay(iso: string): string {
+  const today = todayISO()
+  const diff = Math.round(
+    (new Date(`${iso}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000
+  )
+  if (diff === 0) return 'today'
+  if (diff === 1) return 'tomorrow'
+  if (diff === -1) return 'yesterday'
+  if (diff > 1) return `in ${diff} days`
+  return `${-diff} days ago`
+}
+
+/** Is this date the coming Friday, Saturday or Sunday (within the next 7 days)? */
+export function isThisWeekend(iso: string): boolean {
+  const today = todayISO()
+  const diff = Math.round(
+    (new Date(`${iso}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000
+  )
+  if (diff < 0 || diff > 7) return false
+  const day = new Date(`${iso}T00:00:00`).getDay()
+  return day === 5 || day === 6 || day === 0
+}
+
+/** Extracts a YouTube video id from watch/shorts/short-link URLs, else null. */
+export function youtubeId(url: string): string | null {
+  const m = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/
+  )
+  return m ? m[1] : null
+}
+
+export function youtubeEmbedUrl(id: string): string {
+  return `https://www.youtube-nocookie.com/embed/${id}`
+}
+
+/**
+ * Builds a downloadable calendar entry for a plan, entirely in the browser.
+ * Floating local time on purpose: "9:40 pm" means 9:40 wherever the phone is.
+ */
+export function icsFor(event: {
+  id: string
+  title: string
+  description: string
+  starts_on: string
+  starts_at: string | null
+  venue: string | null
+}): string {
+  const date = event.starts_on.replace(/-/g, '')
+  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+  let when: string
+  if (event.starts_at) {
+    const [h, m] = event.starts_at.split(':')
+    when = `DTSTART:${date}T${h}${m}00`
+  } else {
+    when = `DTSTART;VALUE=DATE:${date}`
+  }
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Bhais Adda//EN',
+    'BEGIN:VEVENT',
+    `UID:${event.id}@bhais-adda`,
+    when,
+    `SUMMARY:${esc(event.title)}`,
+    event.venue ? `LOCATION:${esc(event.venue)}` : '',
+    event.description ? `DESCRIPTION:${esc(event.description)}` : '',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean).join('\r\n')
+}
+
+export function downloadIcs(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}

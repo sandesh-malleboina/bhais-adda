@@ -113,14 +113,14 @@ export default function JoinPage() {
 
   if (joining || (user && !sessionLoading)) {
     return (
-      <Frame emoji="🛺" title={`Joining ${preview.community}…`}>
+      <Frame emoji="🏍️" title={`Joining ${preview.community}…`}>
         <Spinner />
       </Frame>
     )
   }
 
   return (
-    <Frame emoji="🛺" title={`You’re invited to ${preview.community}`}>
+    <Frame emoji="🏍️" title={`You’re invited to ${preview.community}`}>
       <p className="text-sm text-muted">
         {preview.inviter ? `${preview.inviter} invited you.` : 'A leader invited you.'} Sign in with
         Google and you&apos;re in — this link is the only door.

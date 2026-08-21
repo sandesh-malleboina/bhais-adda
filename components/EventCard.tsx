@@ -2,11 +2,16 @@
 import { useState } from 'react'
 import { kindOf } from '@/lib/events'
 import {
+  downloadIcs,
+  icsFor,
   isSafeLink,
   journeyEmbedUrl,
   prettyDate,
   prettyTime,
+  relativeDay,
   venueSearchUrl,
+  youtubeEmbedUrl,
+  youtubeId,
 } from '@/lib/geo'
 import type { EventRow, Rsvp } from '@/lib/types'
 import { Avatar } from './AppShell'
@@ -45,12 +50,14 @@ export default function EventCard({
   const [coming, setComing] = useState(false)
   const [comeError, setComeError] = useState<string | null>(null)
   const [journeyOpen, setJourneyOpen] = useState(false)
+  const [videoOpen, setVideoOpen] = useState(false)
   const [ghostPanel, setGhostPanel] = useState(false)
 
   const meta = kindOf(event.kind)
   const time = prettyTime(event.starts_at)
   const score = event.ups - event.downs
   const iAmComing = rsvps.some((r) => r.user_id === meId)
+  const ytId = event.link ? youtubeId(event.link) : null
   const isAuthor = event.author_id === meId
   const ghosts = rsvps.filter((r) => r.ghosted)
 
@@ -93,6 +100,11 @@ export default function EventCard({
             <span className="rounded-full bg-paper px-2 py-0.5 text-xs text-muted">
               {prettyDate(event.starts_on)}{time ? ` · ${time}` : ''}
             </span>
+            {!past ? (
+              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                {relativeDay(event.starts_on)}
+              </span>
+            ) : null}
             {event.edited_at ? <span className="text-[10px] text-muted">edited</span> : null}
           </div>
 
@@ -101,7 +113,7 @@ export default function EventCard({
           ) : null}
 
           {/* Extras — each chip exists only when the author filled it in. */}
-          {(event.venue || event.link || event.pay_link || event.photos_link) ? (
+          {(event.venue || event.link || event.pay_link || event.photos_link || !past) ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {event.venue ? (
                 <button onClick={() => setJourneyOpen((v) => !v)} className={chip}>
@@ -109,9 +121,15 @@ export default function EventCard({
                 </button>
               ) : null}
               {event.link && isSafeLink(event.link) ? (
-                <a href={event.link} target="_blank" rel="noreferrer noopener" className={chip}>
-                  🎟️ Tickets
-                </a>
+                ytId ? (
+                  <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
+                    ▶️ Video {videoOpen ? '▴' : '▾'}
+                  </button>
+                ) : (
+                  <a href={event.link} target="_blank" rel="noreferrer noopener" className={chip}>
+                    🎟️ Tickets
+                  </a>
+                )
               ) : null}
               {event.pay_link && isSafeLink(event.pay_link, true) ? (
                 <a href={event.pay_link} target="_blank" rel="noreferrer noopener" className={chip}>
@@ -123,6 +141,28 @@ export default function EventCard({
                   📷 Photos
                 </a>
               ) : null}
+              {!past ? (
+                <button
+                  onClick={() => downloadIcs(`${event.title.slice(0, 30)}.ics`, icsFor(event))}
+                  className={chip}
+                  title="Drops this plan into your calendar"
+                >
+                  🗓️ Calendar
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {videoOpen && ytId ? (
+            <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
+              <iframe
+                src={youtubeEmbedUrl(ytId)}
+                title="Video"
+                className="aspect-video w-full border-0"
+                loading="lazy"
+                allow="accelerometer; encrypted-media; picture-in-picture"
+                allowFullScreen
+              />
             </div>
           ) : null}
 

@@ -40,7 +40,7 @@ body {
   object-fit: cover;
   display: block;
   background: var(--color-accent-soft);
-  border: 3px solid #fff;
+  border: 3px solid var(--color-surface);
   box-shadow: 0 2px 8px rgb(28 25 23 / 0.28);
 }
 
@@ -65,13 +65,13 @@ body {
   line-height: 1;
   padding: 3px;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: 0 1px 4px rgb(28 25 23 / 0.25);
 }
 
 .leaflet-container {
   font: inherit;
-  background: #e8e3dc;
+  background: var(--color-line);
 }
 
 .leaflet-popup-content-wrapper {
@@ -140,6 +140,41 @@ button:active { transform: scale(0.97); }
   line-height: 1;
   padding: 2px;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: 0 1px 4px rgb(28 25 23 / 0.25);
+}
+
+/* ---------------------------------------------------------- dark mode ------ */
+/* Follows the phone. Same warm identity, lights off. */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #171412;
+    --color-surface: #211d19;
+    --color-ink: #ece5de;
+    --color-muted: #a1978d;
+    --color-line: #342d27;
+    --color-accent: #ec7f33;
+    --color-accent-soft: #3a2312;
+    --color-up: #57c979;
+    --color-down: #e5645c;
+  }
+
+  /* The free-tile trick: OSM only serves light tiles, so invert and re-rotate
+     the hue. Roads stay roads, water stays blue-ish, and the map goes dark
+     without a second tile provider. */
+  .leaflet-tile {
+    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6);
+  }
+
+  .leaflet-control-attribution {
+    background: rgb(23 20 18 / 0.8);
+    color: var(--color-muted);
+  }
+
+  .leaflet-bar a {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-color: var(--color-line);
+  }
 }

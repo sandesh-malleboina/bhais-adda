@@ -8,6 +8,7 @@ import MemberCard from '@/components/MemberCard'
 import MemberList from '@/components/MemberList'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
+import { useRefetchOnFocus } from '@/lib/hooks'
 import type { CommunityMember } from '@/lib/types'
 import { hasPin } from '@/lib/geo'
 
@@ -56,6 +57,8 @@ function MapView() {
     setFocus(null)
     void load()
   }, [load])
+
+  useRefetchOnFocus(load)
 
   // Deep link: /?m=<user_id> opens that member's card and flies to their pin.
   useEffect(() => {
@@ -132,6 +135,18 @@ function MapView() {
               isMe={picked.user_id === userId}
               myPin={myPin}
               shareSlug={selected.slug}
+              canKick={selected.role === 'leader' && picked.role !== 'leader'}
+              onKick={() => {
+                void supabase
+                  .from('memberships')
+                  .delete()
+                  .eq('community_id', selected.id)
+                  .eq('user_id', picked.user_id)
+                  .then(() => {
+                    setPicked(null)
+                    void load()
+                  })
+              }}
               onClose={() => setPicked(null)}
             />
           </div>
