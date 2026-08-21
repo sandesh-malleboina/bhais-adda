@@ -172,7 +172,7 @@ export default function EventComposer({
               <input value={venue} onChange={(e) => setVenue(e.target.value)}
                 placeholder="📍 Place — e.g. Play Arena, Sarjapur" className={extraInput} />
               <input value={link} onChange={(e) => setLink(e.target.value)}
-                placeholder="🎟️ Booking / tickets link (BookMyShow, turf, PNR…)" className={extraInput} />
+                placeholder="🎟️ Any link — BookMyShow, turf, YouTube, Spotify…" className={extraInput} />
               <input value={payLink} onChange={(e) => setPayLink(e.target.value)}
                 placeholder="💸 Split / payment link (GPay, PhonePe)" className={extraInput} />
               <input value={photosLink} onChange={(e) => setPhotosLink(e.target.value)}

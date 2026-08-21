@@ -8,6 +8,8 @@ import {
   icsFor,
   isSafeLink,
   journeyEmbedUrl,
+  linkifyParts,
+  pickMediaUrl,
   prettyDate,
   prettyTime,
   relativeDay,
@@ -62,8 +64,11 @@ export default function EventCard({
   const time = prettyTime(event.starts_at)
   const score = event.ups - event.downs
   const iAmComing = rsvps.some((r) => r.user_id === meId)
-  const ytId = event.link ? youtubeId(event.link) : null
-  const spotify = !ytId && event.link ? spotifyEmbed(event.link) : null
+  // Works whether the link went in the link box or straight into the text.
+  const mediaUrl = pickMediaUrl(event.link, event.description)
+  const ytId = mediaUrl ? youtubeId(mediaUrl) : null
+  const spotify = !ytId && mediaUrl ? spotifyEmbed(mediaUrl) : null
+  const ticketLink = event.link && event.link !== mediaUrl && isSafeLink(event.link) ? event.link : null
   const isAuthor = event.author_id === meId
   const ghosts = rsvps.filter((r) => r.ghosted)
 
@@ -119,27 +124,42 @@ export default function EventCard({
           </div>
 
           {event.description ? (
-            <p className="mt-2 text-sm whitespace-pre-wrap text-ink">{event.description}</p>
+            <p className="mt-2 text-sm whitespace-pre-wrap break-words text-ink">
+              {linkifyParts(event.description).map((part, i) =>
+                part.href ? (
+                  <a
+                    key={i}
+                    href={part.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-accent underline underline-offset-2"
+                  >
+                    {part.text}
+                  </a>
+                ) : (
+                  <span key={i}>{part.text}</span>
+                )
+              )}
+            </p>
           ) : null}
 
           {/* Extras — each chip exists only when the author filled it in. */}
-          {(event.venue || event.link || event.pay_link || event.photos_link || !past) ? (
+          {(event.venue || ytId || spotify || ticketLink || event.pay_link || event.photos_link) ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {event.venue ? (
                 <button onClick={() => setJourneyOpen((v) => !v)} className={chip}>
                   📍 {event.venue} {journeyOpen ? '▴' : '▾'}
                 </button>
               ) : null}
-              {event.link && isSafeLink(event.link) ? (
-                ytId || spotify ? (
-                  <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
-                    {ytId ? '▶️ Video' : '🎵 Music'} {videoOpen ? '▴' : '▾'}
-                  </button>
-                ) : (
-                  <a href={event.link} target="_blank" rel="noreferrer noopener" className={chip}>
-                    🎟️ Tickets
-                  </a>
-                )
+              {ytId || spotify ? (
+                <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
+                  {ytId ? '▶️ Video' : '🎵 Music'} {videoOpen ? '▴' : '▾'}
+                </button>
+              ) : null}
+              {ticketLink ? (
+                <a href={ticketLink} target="_blank" rel="noreferrer noopener" className={chip}>
+                  🎟️ Tickets
+                </a>
               ) : null}
               {event.pay_link && isSafeLink(event.pay_link, true) ? (
                 <button onClick={() => setPayOpen((v) => !v)} className={chip}>
@@ -150,16 +170,6 @@ export default function EventCard({
                 <a href={event.photos_link} target="_blank" rel="noreferrer noopener" className={chip}>
                   📷 Photos
                 </a>
-              ) : null}
-              {!past ? (
-                <button
-                  onClick={() => downloadIcs(`${event.title.slice(0, 30)}.ics`, icsFor(event))}
-                  className={chip}
-                  title="Add to your calendar"
-                  aria-label="Add to your calendar"
-                >
-                  🗓️
-                </button>
               ) : null}
             </div>
           ) : null}
@@ -249,6 +259,14 @@ export default function EventCard({
                   🙋 I&apos;m coming
                 </button>
               )}
+              <button
+                onClick={() => downloadIcs(`${event.title.slice(0, 30)}.ics`, icsFor(event))}
+                className="rounded-full border border-line px-3 py-1.5 text-xs transition-colors hover:bg-accent-soft hover:text-accent"
+                title="Add to your calendar"
+                aria-label="Add to your calendar"
+              >
+                🗓️
+              </button>
               {rsvps.length > 0 ? <ComingFaces rsvps={rsvps} /> : null}
               {comeError ? <span className="text-xs text-down">{comeError}</span> : null}
             </div>

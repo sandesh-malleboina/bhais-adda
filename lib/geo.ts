@@ -213,3 +213,37 @@ export function spotifyEmbed(url: string): { src: string; tall: boolean } | null
     tall: m[1] !== 'track' && m[1] !== 'episode',
   }
 }
+
+/** Every http(s) URL in a blob of text, in order. */
+export function urlsIn(text: string): string[] {
+  return text.match(/https?:\/\/[^\s<>"')]+/gi) ?? []
+}
+
+/**
+ * The URL a card should embed. People paste links into whichever box is in
+ * front of them, so the dedicated link field is checked first and the
+ * description second — either way the player shows up.
+ */
+export function pickMediaUrl(link: string | null, description: string): string | null {
+  const candidates = [...(link ? [link] : []), ...urlsIn(description ?? '')]
+  return candidates.find((u) => isSafeLink(u) && (youtubeId(u) || spotifyEmbed(u))) ?? null
+}
+
+/**
+ * Splits text so URLs can be rendered as real anchors while everything else
+ * stays plain text. Returned as data, never HTML — the caller builds the
+ * elements, so a pasted `<script>` is still just characters on screen.
+ */
+export function linkifyParts(text: string): { text: string; href: string | null }[] {
+  const parts: { text: string; href: string | null }[] = []
+  const re = /https?:\/\/[^\s<>"')]+/gi
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    const at = m.index ?? 0
+    if (at > last) parts.push({ text: text.slice(last, at), href: null })
+    parts.push({ text: m[0], href: isSafeLink(m[0]) ? m[0] : null })
+    last = at + m[0].length
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), href: null })
+  return parts
+}
