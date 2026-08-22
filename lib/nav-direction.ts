@@ -1,12 +1,17 @@
 /**
- * Which screen you came from, for the page transition.
+ * Which way the next page should slide in.
  *
- * The rank is written from an effect in a component that layout.tsx keeps
- * mounted, and only ever read during render. That ordering is the whole point:
- * a template is remounted on every navigation, so if it recorded the rank while
- * rendering, React rendering it twice (which it is free to do) meant the second
- * pass compared the new path against itself and concluded nothing had moved —
- * which is exactly what happened, and every navigation came out as a plain fade.
+ * Two earlier attempts both lost the same race, in opposite directions:
+ *
+ *  - deciding while the template rendered meant React rendering it twice made
+ *    the second pass compare the new path against its own write;
+ *  - deciding from an effect in the persistent layout meant `usePathname` there
+ *    updated, and its effect committed, *before* the new route's template
+ *    mounted — so the template again compared the new path against itself.
+ *
+ * Both collapsed every navigation to a fade. So the direction is no longer
+ * derived from "what changed"; it is decided at the click, where the old path
+ * and the destination are both known for certain and nothing has rendered yet.
  */
 const ORDER: { match: (path: string) => boolean; rank: number }[] = [
   { match: (p) => p === '/', rank: 0 },
@@ -15,28 +20,39 @@ const ORDER: { match: (path: string) => boolean; rank: number }[] = [
   { match: (p) => p === '/me', rank: 3 },
 ]
 
+export type PageAnimation = 'page-from-right' | 'page-from-left' | 'page-fade'
+
 /** -1 for screens outside the ordered set: sign-in, join, the legal pages. */
 export function rankOf(path: string): number {
   return ORDER.find((o) => o.match(path))?.rank ?? -1
 }
 
-let lastRank: number | null = null
+let pending: PageAnimation = 'page-fade'
+/** The path the template last rendered — the "from" side of a back/forward. */
+let renderedPath: string | null = null
 
-export function rememberRank(rank: number): void {
-  if (rank >= 0) lastRank = rank
+function between(fromPath: string, toPath: string): PageAnimation {
+  const from = rankOf(fromPath)
+  const to = rankOf(toPath)
+  if (from < 0 || to < 0 || from === to) return 'page-fade'
+  return to > from ? 'page-from-right' : 'page-from-left'
 }
 
-export function previousRank(): number | null {
-  return lastRank
+/** Called from the click, before anything navigates or renders. */
+export function planNavigation(toPath: string): void {
+  pending = between(window.location.pathname, toPath)
 }
 
-export type PageAnimation = 'page-from-right' | 'page-from-left' | 'page-fade'
+/** Back/forward: the URL has already changed, so compare against what we drew. */
+export function planPopState(): void {
+  pending = renderedPath ? between(renderedPath, window.location.pathname) : 'page-fade'
+}
 
+/** Read once per render, by the template. */
 export function animationFor(path: string): PageAnimation {
-  const rank = rankOf(path)
-  const from = previousRank()
-  // First paint of the tab, an unranked screen, or no actual movement: fade,
-  // because there is no direction to express.
-  if (from === null || from < 0 || rank < 0 || rank === from) return 'page-fade'
-  return rank > from ? 'page-from-right' : 'page-from-left'
+  const animation = path === renderedPath ? 'page-fade' : pending
+  renderedPath = path
+  // Consumed: a re-render of the same screen should not slide again.
+  pending = 'page-fade'
+  return animation
 }
