@@ -174,16 +174,28 @@ button:active { transform: scale(0.97); }
 
 /* ------------------------------------------------------- away members ------ */
 
-/* Dim the whole pin, not just the photo: the emoji badge and the MIA marker
-   are part of the same person, and leaving them at full strength made an away
-   pin look half-faded rather than away. */
+/* Everything about an away person dims, not just their photo: the emoji badge
+   and the MIA marker belong to the same person, and leaving them bright made an
+   away pin look half-faded rather than away.
+
+   The opacity sits on the children, never on .adda-pin itself. The drop
+   animation animates opacity on that element with `both` fill, and an animation
+   beats a normal declaration in the cascade — so dimming the parent was silently
+   overridden the moment the pin finished dropping. grayscale can stay on the
+   parent because nothing animates `filter`. */
 .adda-pin.is-away {
-  opacity: 0.55;
   filter: grayscale(0.4);
+}
+
+.adda-pin.is-away img,
+.adda-pin.is-away .adda-pin-fallback,
+.adda-pin.is-away .adda-pin-emoji {
+  opacity: 0.55;
 }
 
 .adda-pin.is-away::after {
   content: '😶‍🌫️';
+  opacity: 0.55;
   position: absolute;
   left: -4px;
   top: -4px;
