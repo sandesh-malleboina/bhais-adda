@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { onThemeChange, resolveTheme } from '@/lib/theme'
+import { TILES, TILE_OPTIONS } from '@/lib/tiles'
 
 type Hit = { display_name: string; lat: string; lon: string }
 
@@ -31,6 +33,7 @@ export default function PinPicker({
   const holder = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const marker = useRef<L.Marker | null>(null)
+  const tiles = useRef<L.TileLayer | null>(null)
   const emit = useRef(onChange)
   emit.current = onChange
   const emitZoom = useRef(onZoomChange)
@@ -53,10 +56,7 @@ export default function PinPicker({
       zoomControl: false,
     })
     L.control.zoom({ position: 'bottomright' }).addTo(instance)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(instance)
+    tiles.current = L.tileLayer(TILES[resolveTheme()], TILE_OPTIONS).addTo(instance)
 
     const pin = L.marker(start, {
       draggable: true,
@@ -86,11 +86,17 @@ export default function PinPicker({
     const observer = new ResizeObserver(() => instance.invalidateSize())
     observer.observe(holder.current)
 
+    // Leaflet cannot read CSS, so the basemap is swapped by hand — same hook the
+    // main map uses.
+    const stopWatchingTheme = onThemeChange((theme) => tiles.current?.setUrl(TILES[theme]))
+
     return () => {
+      stopWatchingTheme()
       observer.disconnect()
       instance.remove()
       map.current = null
       marker.current = null
+      tiles.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

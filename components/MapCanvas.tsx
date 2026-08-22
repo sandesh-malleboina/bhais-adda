@@ -4,7 +4,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { CommunityMember } from '@/lib/types'
 import { fanOutOffsets, hasPin, isTodayOrLater } from '@/lib/geo'
-import { onThemeChange, resolveTheme, type ResolvedTheme } from '@/lib/theme'
+import { onThemeChange, resolveTheme } from '@/lib/theme'
+import { TILES, TILE_OPTIONS } from '@/lib/tiles'
 
 type Props = {
   members: CommunityMember[]
@@ -16,21 +17,6 @@ type Props = {
   focus: { userId: string; nonce: number } | null
   onSelect: (member: CommunityMember | null) => void
 }
-
-/**
- * CARTO's Positron and Dark Matter, served as plain raster tiles: no key, no
- * account, and a real dark basemap — which is why globals.css no longer fakes
- * one by inverting the OSM tiles. Attribution has to credit CARTO alongside
- * OpenStreetMap. {r} asks for @2x on retina screens.
- */
-const TILES: Record<ResolvedTheme, string> = {
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-}
-
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ' +
-  '&copy; <a href="https://carto.com/attributions">CARTO</a>'
 
 function escapeHtml(value: string): string {
   return value
@@ -133,11 +119,7 @@ export default function MapCanvas({
       preferCanvas: false,
     })
     L.control.zoom({ position: 'bottomright' }).addTo(instance)
-    tiles.current = L.tileLayer(TILES[resolveTheme()], {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: TILE_ATTRIBUTION,
-    }).addTo(instance)
+    tiles.current = L.tileLayer(TILES[resolveTheme()], TILE_OPTIONS).addTo(instance)
     layer.current = L.layerGroup().addTo(instance)
     instance.on('click', () => select.current(null))
     instance.on('moveend', () => {
