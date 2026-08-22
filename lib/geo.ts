@@ -156,62 +156,15 @@ export function youtubeEmbedUrl(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}`
 }
 
-/**
- * Builds a downloadable calendar entry for a plan, entirely in the browser.
- * Floating local time on purpose: "9:40 pm" means 9:40 wherever the phone is.
- */
-export function icsFor(event: {
-  id: string
-  title: string
-  description: string
-  starts_on: string
-  starts_at: string | null
-  venue: string | null
-}): string {
-  const date = event.starts_on.replace(/-/g, '')
-  const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
-  let when: string
-  if (event.starts_at) {
-    const [h, m] = event.starts_at.split(':')
-    when = `DTSTART:${date}T${h}${m}00`
-  } else {
-    when = `DTSTART;VALUE=DATE:${date}`
-  }
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//where to//EN',
-    'BEGIN:VEVENT',
-    `UID:${event.id}@whereto`,
-    when,
-    `SUMMARY:${esc(event.title)}`,
-    event.venue ? `LOCATION:${esc(event.venue)}` : '',
-    event.description ? `DESCRIPTION:${esc(event.description)}` : '',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].filter(Boolean).join('\r\n')
-}
-
-export function downloadIcs(filename: string, content: string) {
-  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 /** Spotify track/album/playlist link → embed info, else null. */
-export function spotifyEmbed(url: string): { src: string; tall: boolean } | null {
+export function spotifyEmbed(url: string): { src: string } | null {
   const m = url.match(
     /open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/
   )
   if (!m) return null
-  return {
-    src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`,
-    tall: m[1] !== 'track' && m[1] !== 'episode',
-  }
+  // No height hint: every type renders in the same 152px compact widget, which is
+  // the only size that fills its frame at every width. See ItemViewer.
+  return { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}` }
 }
 
 /** Every http(s) URL in a blob of text, in order. */

@@ -24,7 +24,7 @@ export default function ItemMenu({
   const full = used >= MAX_ITEMS
 
   return (
-    <Overlay onClose={onClose} width="max-w-sm">
+    <Overlay onClose={onClose} width="sm:max-w-sm">
       <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-3">
         <h2 className="font-semibold">add to this plan</h2>
         <span className="text-xs text-muted">

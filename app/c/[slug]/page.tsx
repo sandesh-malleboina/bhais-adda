@@ -459,7 +459,7 @@ function FeedbackBox({ communityId, userId }: { communityId: string; userId: str
     <div className="pt-2 text-center">
       {open ? (
         <div className="animate-rise space-y-2 rounded-card border border-line bg-surface p-3 text-left">
-          <p className="text-sm font-medium">💡 Adda needs a feature?</p>
+          <p className="text-sm font-medium">💡 this community needs a feature?</p>
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value.slice(0, 1000))}
@@ -485,7 +485,7 @@ function FeedbackBox({ communityId, userId }: { communityId: string; userId: str
         </div>
       ) : (
         <button onClick={() => setOpen(true)} className="text-xs text-muted transition-colors hover:text-accent">
-          💡 Adda needs a feature? Tell us
+          💡 this community needs a feature? Tell us
         </button>
       )}
     </div>

@@ -39,7 +39,7 @@ export default function PlaceEntry({
   const ready = lat !== null && lng !== null
 
   return (
-    <Overlay onClose={onClose} width="max-w-lg">
+    <Overlay onClose={onClose} width="sm:max-w-lg">
       <div className="flex items-center gap-2.5 px-4 pb-2 pt-3">
         <ItemBadge kind="place" />
         <h2 className="flex-1 font-semibold">where is it?</h2>

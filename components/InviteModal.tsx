@@ -83,7 +83,7 @@ export default function InviteModal({
 
   return (
     <div
-      className="fixed inset-0 z-[900] grid place-items-end sm:place-items-center bg-ink/40 p-0 sm:p-6"
+      className="fixed inset-0 z-[900] flex items-end justify-center bg-scrim sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div

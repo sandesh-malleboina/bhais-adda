@@ -55,8 +55,12 @@ export default function Overlay({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl border border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:max-h-[86dvh] sm:rounded-card sm:pb-0 ${width}`}
+        className={`animate-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain [scrollbar-gutter:stable] rounded-t-2xl border border-line bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:max-h-[86dvh] sm:rounded-card sm:pb-0 ${width}`}
       >
+        {/* scrollbar-gutter is load-bearing, not polish: without it the dialog's width
+            changes the moment its content starts scrolling, and an embedded player
+            that re-lays-out on a width change is how the Spotify frame ended up with
+            a slab of empty space under it. Reserve the gutter, the width never moves. */}
         {/* The grab handle is a phone affordance; it would be noise on a dialog. */}
         <div aria-hidden className="mx-auto mt-2 h-1 w-9 rounded-full bg-line sm:hidden" />
         {children}

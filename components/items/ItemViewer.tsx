@@ -38,7 +38,7 @@ export default function ItemViewer({
   const spotify = item.kind === 'music' && item.url ? spotifyEmbed(item.url) : null
 
   return (
-    <Overlay onClose={onClose} width={item.kind === 'place' || ytId || spotify ? 'max-w-lg' : 'max-w-md'}>
+    <Overlay onClose={onClose} width={item.kind === 'place' || ytId || spotify ? 'sm:max-w-lg' : 'sm:max-w-md'}>
       <div className="flex items-center gap-2.5 px-4 pb-2 pt-3">
         <ItemBadge kind={item.kind} size={28} />
         <span className="min-w-0 flex-1">
@@ -56,8 +56,7 @@ export default function ItemViewer({
           <iframe
             src={journeyEmbedFor(item, myPin)}
             title={`Route to ${title}`}
-            className="h-64 w-full border-y border-line"
-            loading="lazy"
+            className="h-64 w-full border-y border-line bg-surface"
             referrerPolicy="no-referrer-when-downgrade"
           />
           <div className="flex gap-2 p-4">
@@ -91,19 +90,24 @@ export default function ItemViewer({
         <iframe
           src={youtubeEmbedUrl(ytId)}
           title="Video"
-          className="aspect-video w-full border-y border-line"
-          loading="lazy"
+          className="aspect-video w-full border-y border-line bg-black"
           allow="accelerometer; encrypted-media; picture-in-picture"
           allowFullScreen
         />
       ) : null}
       {spotify ? (
+        /* Two separate fixes for the slab of white that was under the player.
+           152: Spotify picks its own layout from the frame's proportions, and at a
+           dialog's width it picks a compact one, so a 352px frame left 200px over.
+           bg-surface: that leftover was white because an *iframe's own canvas* is
+           white, not because Spotify painted it — its embed page is transparent.
+           Giving the frame the sheet's own colour makes any slack invisible in both
+           themes, and 152 is kept as the height that never clips the player. */
         <iframe
           src={spotify.src}
           title="Music"
-          className="w-full border-y border-line"
-          style={{ height: spotify.tall ? 352 : 152 }}
-          loading="lazy"
+          className="w-full border-y border-line bg-surface"
+          style={{ height: 152 }}
           allow="encrypted-media"
         />
       ) : null}

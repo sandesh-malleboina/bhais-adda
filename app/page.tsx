@@ -203,7 +203,7 @@ function MapView() {
 
       {sheetOpen ? (
         <div
-          className="fixed inset-0 z-[800] bg-ink/40 sm:hidden"
+          className="fixed inset-0 z-[800] bg-scrim sm:hidden"
           onClick={() => setSheetOpen(false)}
         >
           <div

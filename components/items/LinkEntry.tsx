@@ -31,7 +31,7 @@ export default function LinkEntry({
   const mismatch = guessed && guessed !== kind ? guessed : null
 
   return (
-    <Overlay onClose={onClose} width="max-w-md">
+    <Overlay onClose={onClose} width="sm:max-w-md">
       <div className="flex items-center gap-2.5 px-4 pb-2 pt-3">
         <ItemBadge kind={kind} />
         <h2 className="flex-1 font-semibold">{meta.label}</h2>

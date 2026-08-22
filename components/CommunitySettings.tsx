@@ -75,7 +75,7 @@ export default function CommunitySettings({
 
   return (
     <div
-      className="fixed inset-0 z-[900] grid place-items-end bg-ink/40 p-0 sm:place-items-center sm:p-6"
+      className="fixed inset-0 z-[900] flex items-end justify-center bg-scrim sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
