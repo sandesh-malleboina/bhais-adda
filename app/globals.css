@@ -10,6 +10,10 @@
   --color-accent-soft: #fff1e4;
   --color-up: #15803d;
   --color-down: #b91c1c;
+  /* The wash behind a modal. A literal colour, not `ink` with an opacity: ink
+     flips to cream in dark mode, so `bg-ink/40` was *brightening* the page
+     behind every sheet instead of dimming it. */
+  --color-scrim: rgba(28, 25, 23, 0.5);
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-card: 14px;
 }
@@ -216,14 +220,31 @@ input[type='time'] {
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.animate-rise { animation: rise 160ms ease-out both; }
+/* `backwards`, never `both`. With `both` the animation keeps owning `transform`
+   after it ends, and a settled `translateY(0)` is still a transform — which makes
+   the element a containing block for every position:fixed descendant. That is
+   exactly what pinned an item sheet inside its own plan card and dimmed only that
+   card instead of the whole page. `backwards` hands the properties back at the end. */
+
+.animate-rise { animation: rise 160ms ease-out backwards; }
 
 @keyframes sheet-up {
   from { transform: translateY(24px); opacity: 0.6; }
   to   { transform: translateY(0); opacity: 1; }
 }
 
-.animate-sheet { animation: sheet-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* A dialog does not slide up from anywhere — it appears where it already is.
+   Same class as the sheet, so the two stay one component. */
+@keyframes dialog-pop {
+  from { transform: translateY(8px) scale(0.97); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.animate-sheet { animation: sheet-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+@media (min-width: 40rem) {
+  .animate-sheet { animation: dialog-pop 170ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+}
 
 /* Buttons press down slightly — enough to feel it, not enough to notice it. */
 button { transition: transform 80ms ease, opacity 120ms ease; }
@@ -298,6 +319,7 @@ button:active { transform: scale(0.97); }
     --color-accent-soft: #3a2312;
     --color-up: #57c979;
     --color-down: #e5645c;
+    --color-scrim: rgba(0, 0, 0, 0.68);
   }
 }
 
@@ -312,6 +334,7 @@ button:active { transform: scale(0.97); }
   --color-accent-soft: #3a2312;
   --color-up: #57c979;
   --color-down: #e5645c;
+  --color-scrim: rgba(0, 0, 0, 0.68);
 }
 
 /* Leaflet's own controls default to z-index 1000, which floats the +/- buttons
