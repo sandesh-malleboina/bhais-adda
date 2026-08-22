@@ -100,24 +100,26 @@ function MapView() {
           onSelect={setPicked}
         />
 
-        {/* Floating controls — community lives in the header now. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] flex items-start gap-2 p-3">
-          <div className="pointer-events-auto ml-auto flex gap-2">
-            {selected.role === 'leader' ? (
-              <button
-                onClick={() => setInviteOpen(true)}
-                className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm"
-              >
-                Invite
-              </button>
-            ) : null}
+        {/* Floating controls: the invite chip lives top-left of the map itself
+            (matching the approved design), the roster-sheet opener top-right —
+            splitting them keeps both clear of Leaflet's own bottom-right +/-. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] flex items-start justify-between gap-2 p-3">
+          {selected.role === 'leader' ? (
             <button
-              onClick={() => setSheetOpen(true)}
-              className="rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm shadow-sm backdrop-blur sm:hidden"
+              onClick={() => setInviteOpen(true)}
+              className="pointer-events-auto rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm"
             >
-              {members.length} people
+              + pull someone in
             </button>
-          </div>
+          ) : (
+            <span />
+          )}
+          <button
+            onClick={() => setSheetOpen(true)}
+            className="pointer-events-auto rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm shadow-sm backdrop-blur sm:hidden"
+          >
+            {members.length} people
+          </button>
         </div>
 
         {/* The clicked-member card */}

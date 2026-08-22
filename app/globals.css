@@ -197,6 +197,19 @@ button:active { transform: scale(0.97); }
    so controls go beneath them. */
 .leaflet-top, .leaflet-bottom { z-index: 400; }
 
+/* On a touchscreen the +/- buttons are redundant with pinch and double-tap,
+   and redundant is where they cause real damage: the main map's member card
+   spans the full width on a phone and sits above every Leaflet control in
+   z-index, so opening a card visually buries the zoom buttons underneath it
+   in that bottom corner. Every touch device keeps pinch/double-tap zoom
+   regardless, so removing the buttons there loses nothing and removes both
+   the collision and the inconsistent unstyled control on the smaller pin-drop
+   maps (PinPicker, on /me and in admin). Mouse and trackpad users, who have no
+   pinch gesture, keep the buttons. */
+@media (pointer: coarse) {
+  .leaflet-control-zoom { display: none; }
+}
+
 /* -------------------------------------------------- motion lab, shipped ---- */
 
 /* 1 · pins drop onto the map, staggered by --i */

@@ -92,7 +92,7 @@ export default function InviteModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Invite someone to {community.name}</h2>
+            <h2 className="font-semibold">pull someone into {community.name}</h2>
             <p className="mt-1 text-xs text-muted">
               One link, one person, valid 7 days. There is no other way in.
             </p>
@@ -114,7 +114,7 @@ export default function InviteModal({
             disabled={busy}
             className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
-            {busy ? '…' : 'Create'}
+            {busy ? '…' : 'make the link'}
           </button>
         </div>
 
