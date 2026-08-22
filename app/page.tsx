@@ -31,7 +31,7 @@ export default function MapPage() {
 }
 
 function MapView() {
-  const { userId, profile, communities, selected } = useAdda()
+  const { userId, profile, communities, selected, isAdmin } = useAdda()
   const myPin =
     profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
   const [members, setMembers] = useState<CommunityMember[]>([])
@@ -85,6 +85,9 @@ function MapView() {
   if (!selected) return null
 
   const withPins = members.filter(hasPin).length
+  // Super admins carry leader powers everywhere, including communities they
+  // only oversee and never joined.
+  const canLead = selected.role === 'leader' || isAdmin
 
   return (
     <div className="relative flex h-[calc(100dvh-7rem)] flex-col sm:h-[calc(100dvh-3.5rem)] sm:flex-row">
@@ -104,7 +107,7 @@ function MapView() {
             (matching the approved design), the roster-sheet opener top-right —
             splitting them keeps both clear of Leaflet's own bottom-right +/-. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] flex items-start justify-between gap-2 p-3">
-          {selected.role === 'leader' ? (
+          {canLead ? (
             <button
               onClick={() => setInviteOpen(true)}
               className="pointer-events-auto rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm"
@@ -130,7 +133,15 @@ function MapView() {
               isMe={picked.user_id === userId}
               myPin={myPin}
               shareSlug={selected.slug}
-              canKick={selected.role === 'leader' && picked.role !== 'leader'}
+              // A leader cannot remove a fellow leader; a super admin can
+              // remove anyone but themselves. That is what "super lead
+              // controls" means in practice.
+              canKick={
+                picked.user_id !== userId &&
+                (isAdmin || (selected.role === 'leader' && picked.role !== 'leader'))
+              }
+              communityCreatedAt={selected.created_at}
+              viewerIsAdmin={isAdmin}
               onKick={() => {
                 void supabase
                   .from('memberships')

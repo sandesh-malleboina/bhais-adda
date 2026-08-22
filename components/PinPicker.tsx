@@ -44,7 +44,15 @@ export default function PinPicker({
   useEffect(() => {
     if (!holder.current || map.current) return
     const start: [number, number] = lat != null && lng != null ? [lat, lng] : fallbackCenter
-    const instance = L.map(holder.current, { center: start, zoom: lat != null ? 15 : 11 })
+    // Default position is top-left, which on a scrolling form puts the +/- box
+    // right under the sticky header and looks like it has escaped the map.
+    // Bottom-right matches the main map and stays clear of everything.
+    const instance = L.map(holder.current, {
+      center: start,
+      zoom: lat != null ? 15 : 11,
+      zoomControl: false,
+    })
+    L.control.zoom({ position: 'bottomright' }).addTo(instance)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',

@@ -27,7 +27,7 @@ type Tab = 'upcoming' | 'older'
 type Sort = 'date' | 'top'
 
 function Board({ slug }: { slug: string | null }) {
-  const { userId, profile, communities, selectSlug } = useAdda()
+  const { userId, profile, communities, selectSlug, isAdmin } = useAdda()
   const community = useMemo(
     () => communities.find((c) => c.slug === slug) ?? null,
     [communities, slug]
@@ -293,7 +293,7 @@ function Board({ slug }: { slug: string | null }) {
                 myVote={myVotes[event.id] ?? 0}
                 meId={userId}
                 myPin={myPin}
-                canDelete={event.author_id === userId || community.role === 'leader'}
+                canDelete={event.author_id === userId || community.role === 'leader' || isAdmin}
                 canEdit={event.author_id === userId}
                 past={tab === 'older'}
                 onVote={(value) => void vote(event.id, value)}

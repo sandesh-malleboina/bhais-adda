@@ -65,13 +65,14 @@ export default function AppShell({
     error: profileError,
     reload: reloadProfile,
   } = useProfile(user?.id)
+  // isAdmin has to be resolved first: it widens which communities are visible.
+  const { isAdmin, loading: adminLoading } = useIsAdmin(user?.id)
   const {
     communities,
     loading: commLoading,
     error: commError,
     reload: reloadCommunities,
-  } = useMyCommunities(user?.id)
-  const { isAdmin, loading: adminLoading } = useIsAdmin(user?.id)
+  } = useMyCommunities(user?.id, isAdmin)
   const [slug, setSlug] = useState<string | null>(null)
 
   // Resolve which community is active: the page's own slug wins, then ?c=,

@@ -56,7 +56,9 @@ function AdminView() {
     )
   }
 
-  const led = communities.filter((c) => c.role === 'leader')
+  // A super admin manages every community, not just the ones they happen to
+  // lead — handing leadership over must not cost them oversight.
+  const led = isAdmin ? communities : communities.filter((c) => c.role === 'leader')
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
@@ -64,9 +66,16 @@ function AdminView() {
       <CreateCommunity userId={userId} onCreated={reloadCommunities} />
       {led.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-sm font-medium">Communities you lead</h2>
+          <h2 className="text-sm font-medium">
+            {isAdmin ? 'All communities' : 'Communities you lead'}
+          </h2>
           {led.map((community) => (
-            <ManageCommunity key={community.id} community={community} meId={userId} />
+            <ManageCommunity
+              key={community.id}
+              community={community}
+              meId={userId}
+              isAdmin={isAdmin}
+            />
           ))}
         </section>
       ) : null}
@@ -188,12 +197,13 @@ function CreateCommunity({
           placeholder="Bengaluru"
           className="flex-1 rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
         />
-        <input
-          value={slug}
-          onChange={(e) => setSlug(slugify(e.target.value))}
-          placeholder="bengaluru"
-          className="w-40 rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-accent"
-        />
+        {/* Derived from the name rather than typed — one less box to fill in.
+            Still shown, because it is the URL people will end up seeing. */}
+        {slug ? (
+          <span className="self-center rounded-full bg-paper px-3 py-2 font-mono text-xs text-muted">
+            /c/{slug}
+          </span>
+        ) : null}
       </div>
       <p className="text-xs text-muted">
         Drop the pin where the map should open. It zooms itself to fit everyone once people
@@ -221,7 +231,15 @@ function CreateCommunity({
   )
 }
 
-function ManageCommunity({ community, meId }: { community: MyCommunity; meId: string }) {
+function ManageCommunity({
+  community,
+  meId,
+  isAdmin = false,
+}: {
+  community: MyCommunity
+  meId: string
+  isAdmin?: boolean
+}) {
   const [members, setMembers] = useState<CommunityMember[]>([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -264,6 +282,17 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
     await load()
   }
 
+  async function stepDown(userId: string) {
+    setError(null)
+    const { error: err } = await supabase
+      .from('memberships')
+      .update({ role: 'member' })
+      .eq('community_id', community.id)
+      .eq('user_id', userId)
+    if (err) setError(err.message)
+    await load()
+  }
+
   const leader = members.find((m) => m.role === 'leader')
 
   return (
@@ -271,7 +300,7 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between">
         <span className="font-medium">{community.name}</span>
         <span className="text-xs text-muted">
-          {leader ? `led by ${leader.display_name}` : ''} {open ? '· hide' : '· manage'}
+          {leader ? `led by ${leader.display_name}` : 'no leader'} {open ? '· hide' : '· manage'}
         </span>
       </button>
 
@@ -286,9 +315,20 @@ function ManageCommunity({ community, meId }: { community: MyCommunity; meId: st
                 {member.user_id === meId ? <span className="text-muted"> (you)</span> : null}
               </span>
               {member.role === 'leader' ? (
-                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
-                  leader
-                </span>
+                <>
+                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                    leader
+                  </span>
+                  {/* Only a super admin may leave a community with no leader. */}
+                  {isAdmin ? (
+                    <button
+                      onClick={() => void stepDown(member.user_id)}
+                      className="rounded-full px-2 py-1 text-xs text-muted hover:text-down"
+                    >
+                      Step down
+                    </button>
+                  ) : null}
+                </>
               ) : (
                 <>
                   <button

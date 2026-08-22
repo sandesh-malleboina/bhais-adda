@@ -142,8 +142,12 @@ export default function InviteModal({
                     {status}
                   </span>
                 </div>
-                <div className="mt-1 truncate font-mono text-[11px] text-muted">
-                  /join/{invite.token}
+                <div className="mt-1 text-[11px] text-muted">
+                  {status === 'live'
+                    ? `dies ${new Date(invite.expires_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                    : status === 'used'
+                      ? 'someone used it'
+                      : status}
                 </div>
                 {status === 'live' ? (
                   <div className="mt-2 flex gap-2">

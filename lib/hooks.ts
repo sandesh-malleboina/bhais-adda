@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase/browser'
-import type { MyCommunity, Profile } from './types'
+import type { Community, MyCommunity, Profile } from './types'
 
 export function useSession() {
   const [session, setSession] = useState<Session | null>(null)
@@ -79,7 +79,17 @@ export function useProfile(userId?: string | null) {
   }
 }
 
-export function useMyCommunities(userId?: string | null) {
+/**
+ * Communities this user should see in the picker.
+ *
+ * A plain member sees the ones they belong to. A super admin sees every
+ * community, whether or not they belong — otherwise handing leadership to
+ * someone else made the community vanish from the person who created it, which
+ * is exactly the bug this argument exists to fix. `communities_read` already
+ * permits the wider read for admins; the old query just never asked for it,
+ * because it started from the memberships table filtered to one user.
+ */
+export function useMyCommunities(userId?: string | null, isAdmin = false) {
   const key = userId ?? null
   const [state, setState] = useState<{
     forUser: string | null | undefined
@@ -100,14 +110,27 @@ export function useMyCommunities(userId?: string | null) {
 
       const rows = (data ?? []) as unknown as {
         role: 'leader' | 'member'
-        communities: MyCommunity
+        communities: Community
       }[]
+      const mine = new Map<string, MyCommunity>(
+        rows.map((r) => [r.communities.id, { ...r.communities, role: r.role }])
+      )
+
+      // Super admins also get everything else, marked role: null so the UI can
+      // tell "I run this place" apart from "I am a member here".
+      let adminError: string | null = null
+      if (isAdmin) {
+        const { data: all, error: allErr } = await supabase.from('communities').select('*')
+        adminError = allErr ? allErr.message : null
+        for (const c of (all ?? []) as Community[]) {
+          if (!mine.has(c.id)) mine.set(c.id, { ...c, role: null })
+        }
+      }
+
       setState({
         forUser: key,
-        communities: rows
-          .map((r) => ({ ...r.communities, role: r.role }))
-          .sort((a, b) => a.name.localeCompare(b.name)),
-        error: err ? err.message : null,
+        communities: [...mine.values()].sort((a, b) => a.name.localeCompare(b.name)),
+        error: err ? err.message : adminError,
       })
     } catch (err) {
       setState({
@@ -116,7 +139,7 @@ export function useMyCommunities(userId?: string | null) {
         error: err instanceof Error ? err.message : 'Could not load your communities',
       })
     }
-  }, [key])
+  }, [key, isAdmin])
 
   useEffect(() => {
     void reload()

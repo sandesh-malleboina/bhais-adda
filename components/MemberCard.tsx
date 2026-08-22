@@ -4,12 +4,28 @@ import type { CommunityMember } from '@/lib/types'
 import { directionsUrl, hasPin, haversineKm, isTodayOrLater, prettyDate, prettyKm } from '@/lib/geo'
 import { Avatar } from './AppShell'
 
+/**
+ * "og" means they were here at the start: joined within a fortnight of the
+ * community itself being created. A fixed window rather than "first N people",
+ * so the badge does not silently move from one person to another as the roster
+ * changes.
+ */
+const OG_WINDOW_DAYS = 14
+
+function isOg(joinedAt: string, communityCreatedAt?: string): boolean {
+  if (!communityCreatedAt) return false
+  const days = (new Date(joinedAt).getTime() - new Date(communityCreatedAt).getTime()) / 86400000
+  return days <= OG_WINDOW_DAYS
+}
+
 export default function MemberCard({
   member,
   isMe,
   myPin,
   shareSlug,
   canKick,
+  communityCreatedAt,
+  viewerIsAdmin = false,
   onKick,
   onClose,
 }: {
@@ -18,6 +34,10 @@ export default function MemberCard({
   myPin: { lat: number; lng: number } | null
   shareSlug: string | null
   canKick: boolean
+  /** Used to work out the "og" badge. */
+  communityCreatedAt?: string
+  /** Lets us badge the viewer's own card before migration 002 lands. */
+  viewerIsAdmin?: boolean
   onKick: () => void
   onClose: () => void
 }) {
@@ -70,16 +90,31 @@ export default function MemberCard({
           ) : null}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <h3 className="truncate font-semibold">{member.display_name}</h3>
             {isMe ? (
               <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
                 you
               </span>
             ) : null}
+            {/* is_super arrives with the community_members view; until that
+                migration is applied we can still be certain about the viewer. */}
+            {member.is_super ?? (isMe && viewerIsAdmin) ? (
+              <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-medium text-white">
+                super lead
+              </span>
+            ) : null}
             {member.role === 'leader' ? (
               <span className="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-medium text-muted">
                 leader
+              </span>
+            ) : null}
+            {isOg(member.joined_at, communityCreatedAt) ? (
+              <span
+                title="here since the beginning"
+                className="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-medium text-muted"
+              >
+                og
               </span>
             ) : null}
           </div>
@@ -88,7 +123,7 @@ export default function MemberCard({
           ) : null}
           <p className="mt-1 text-xs text-muted">
             {member.area_label || 'somewhere in the city'}
-            {km != null ? ` · ${prettyKm(km)} away` : ''} · og since {since}
+            {km != null ? ` · ${prettyKm(km)} away` : ''} · since {since}
           </p>
           {away ? (
             <p className="mt-1 inline-flex rounded-full bg-paper px-2 py-0.5 text-xs text-muted">

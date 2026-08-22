@@ -39,9 +39,21 @@ export type CommunityMember = {
   lng: number | null
   area_label: string | null
   away_until: string | null
+  /**
+   * Whether this person is a super admin. Supplied by the community_members
+   * view once migration 002 is applied; undefined before that, so treat it as
+   * "unknown" rather than "no".
+   */
+  is_super?: boolean
 }
 
-export type MyCommunity = Community & { role: Role }
+/**
+ * `role` is this user's membership role. `null` means they are not a member at
+ * all and are only seeing this community because they are a super admin — which
+ * is a real state now that a super admin can hand leadership to someone else
+ * and keep oversight without joining.
+ */
+export type MyCommunity = Community & { role: Role | null }
 
 /** A row of the events_with_author view. */
 export type EventRow = {
