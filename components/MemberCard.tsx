@@ -122,28 +122,35 @@ export default function MemberCard({
       ) : null}
 
       {hasPin(member) ? (
-        <div className="mt-3 flex gap-2">
+        // Two rows, not one: three buttons side by side has no safe minimum
+        // width — on a narrow phone their combined min-content overflows this
+        // card and spills past the screen edge, since none of them can shrink
+        // below their own label. Splitting the primary action onto its own
+        // full-width row means only two short buttons ever have to share one.
+        <div className="mt-3 flex flex-col gap-2">
           <a
             href={directionsUrl(member.lat as number, member.lng as number)}
             target="_blank"
             rel="noreferrer"
-            className="flex-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:opacity-90"
+            className="rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:opacity-90"
           >
             take me there
           </a>
-          <button
-            onClick={copyPin}
-            className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
-          >
-            {copied ? 'copied' : 'copy pin'}
-          </button>
-          <button
-            onClick={copyMemberLink}
-            title="Copy a link that opens the map with this card"
-            className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
-          >
-            {linkCopied ? '✓' : '🔗'}
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={copyPin}
+              className="flex-1 rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
+            >
+              {copied ? 'copied' : 'copy pin'}
+            </button>
+            <button
+              onClick={copyMemberLink}
+              title="Copy a link that opens the map with this card"
+              className="shrink-0 rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
+            >
+              {linkCopied ? '✓' : '🔗'}
+            </button>
+          </div>
         </div>
       ) : (
         <p className="mt-3 rounded-lg bg-paper px-3 py-2 text-xs text-muted">
