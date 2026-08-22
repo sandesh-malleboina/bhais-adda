@@ -48,13 +48,22 @@ export function planPopState(previousPath: string | null): void {
 }
 
 /**
- * Read once, by the template, and cleared so a re-render of the same screen
- * does not slide again. Returns a fade during server rendering, which is also
- * what the client's first render produces — so hydration matches.
+ * Pure read. It must not clear the value: React is free to render a template
+ * speculatively and throw that render away, and a read with a side effect meant
+ * the discarded render ate the direction — so the render that actually
+ * committed found nothing and fell back to a fade. That is why navigating to
+ * the board never slid while every other screen did: the board's segment
+ * re-renders before it commits.
+ *
+ * Returns a fade during server rendering, which is also what the client's first
+ * render produces, so hydration matches.
  */
-export function takeAnimation(): PageAnimation {
+export function readAnimation(): PageAnimation {
   if (typeof document === 'undefined') return 'page-fade'
-  const value = document.documentElement.dataset[ATTR] as PageAnimation | undefined
-  if (value) delete document.documentElement.dataset[ATTR]
-  return value ?? 'page-fade'
+  return (document.documentElement.dataset[ATTR] as PageAnimation | undefined) ?? 'page-fade'
+}
+
+/** Consume it, from an effect — i.e. only once a render has actually committed. */
+export function clearAnimation(): void {
+  if (typeof document !== 'undefined') delete document.documentElement.dataset[ATTR]
 }

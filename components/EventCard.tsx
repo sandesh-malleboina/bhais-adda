@@ -54,9 +54,9 @@ export default function EventCard({
   const [confirmingCome, setConfirmingCome] = useState(false)
   const [coming, setComing] = useState(false)
   const [comeError, setComeError] = useState<string | null>(null)
-  const [journeyOpen, setJourneyOpen] = useState(false)
-  const [videoOpen, setVideoOpen] = useState(false)
-  const [payOpen, setPayOpen] = useState(false)
+  // One panel at a time. Three independent booleans let every panel be open at
+  // once, stacking embeds down the card and giving no clue which chip you tapped.
+  const [panel, setPanel] = useState<'journey' | 'video' | 'pay' | null>(null)
   const [ghostPanel, setGhostPanel] = useState(false)
   const comeBtn = useRef<HTMLButtonElement>(null)
 
@@ -82,8 +82,15 @@ export default function EventCard({
     setConfirmingCome(false)
   }
 
+  function toggle(next: 'journey' | 'video' | 'pay') {
+    setPanel((current) => (current === next ? null : next))
+  }
+
   const chip =
     'inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-1 text-xs text-ink transition-colors hover:bg-accent-soft hover:text-accent'
+  // The open one is unmistakable: filled, accent text, ringed.
+  const chipOpen =
+    'inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent ring-1 ring-accent/40 transition-colors'
 
   return (
     <article
@@ -147,16 +154,24 @@ export default function EventCard({
           {(event.venue || ytId || spotify || ticketLink || event.pay_link || event.photos_link) ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {event.venue ? (
-                <button onClick={() => setJourneyOpen((v) => !v)} className={`${chip} max-w-full`}>
+                <button
+                  onClick={() => toggle('journey')}
+                  aria-expanded={panel === 'journey'}
+                  className={`${panel === 'journey' ? chipOpen : chip} max-w-full`}
+                >
                   {/* A full address is long enough to push the chip row past a
                       phone's width, and a chip cannot wrap inside itself. */}
                   <span className="truncate">📍 {event.venue}</span>
-                  <span aria-hidden>{journeyOpen ? '▴' : '▾'}</span>
+                  <span aria-hidden>{panel === 'journey' ? '▴' : '▾'}</span>
                 </button>
               ) : null}
               {ytId || spotify ? (
-                <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
-                  {ytId ? '▶️ video' : '🎵 music'} {videoOpen ? '▴' : '▾'}
+                <button
+                  onClick={() => toggle('video')}
+                  aria-expanded={panel === 'video'}
+                  className={panel === 'video' ? chipOpen : chip}
+                >
+                  {ytId ? '▶️ video' : '🎵 music'} {panel === 'video' ? '▴' : '▾'}
                 </button>
               ) : null}
               {ticketLink ? (
@@ -165,8 +180,12 @@ export default function EventCard({
                 </a>
               ) : null}
               {event.pay_link && isSafeLink(event.pay_link, true) ? (
-                <button onClick={() => setPayOpen((v) => !v)} className={chip}>
-                  💸 settle up {payOpen ? '▴' : '▾'}
+                <button
+                  onClick={() => toggle('pay')}
+                  aria-expanded={panel === 'pay'}
+                  className={panel === 'pay' ? chipOpen : chip}
+                >
+                  💸 settle up {panel === 'pay' ? '▴' : '▾'}
                 </button>
               ) : null}
               {event.photos_link && isSafeLink(event.photos_link) ? (
@@ -177,7 +196,7 @@ export default function EventCard({
             </div>
           ) : null}
 
-          {videoOpen && ytId ? (
+          {panel === 'video' && ytId ? (
             <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
               <iframe
                 src={youtubeEmbedUrl(ytId)}
@@ -190,7 +209,7 @@ export default function EventCard({
             </div>
           ) : null}
 
-          {videoOpen && spotify ? (
+          {panel === 'video' && spotify ? (
             <div className="animate-rise mt-2 overflow-hidden rounded-xl">
               <iframe
                 src={spotify.src}
@@ -203,7 +222,7 @@ export default function EventCard({
             </div>
           ) : null}
 
-          {payOpen && event.pay_link ? (
+          {panel === 'pay' && event.pay_link ? (
             <div className="animate-rise mt-2 flex flex-col items-center gap-2 rounded-lg border border-line bg-surface p-3">
               <QrCanvas value={event.pay_link} />
               <p className="text-xs text-muted">scan to pay, or</p>
@@ -219,7 +238,7 @@ export default function EventCard({
           ) : null}
 
           {/* Journey preview: keyless Google embed, loaded only when opened. */}
-          {journeyOpen && event.venue ? (
+          {panel === 'journey' && event.venue ? (
             <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
               <iframe
                 src={journeyEmbedUrl(event.venue, myPin)}
