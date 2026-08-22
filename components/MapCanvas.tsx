@@ -89,6 +89,7 @@ export default function MapCanvas({
   const layer = useRef<L.LayerGroup | null>(null)
   const markers = useRef(new Map<string, L.Marker>())
   const fittedFor = useRef<string | null>(null)
+  const dropTimer = useRef<number | null>(null)
   // frame() is called both from the marker effect and from the resize observer,
   // so the current pin set has to be reachable from outside React's closure.
   const pinnedRef = useRef<{ lat: number; lng: number }[]>([])
@@ -183,6 +184,7 @@ export default function MapCanvas({
 
     return () => {
       observer.disconnect()
+      if (dropTimer.current) window.clearTimeout(dropTimer.current)
       instance.remove()
       map.current = null
       layer.current = null
@@ -237,6 +239,22 @@ export default function MapCanvas({
       marker.addTo(group)
       markers.current.set(member.user_id, marker)
     })
+
+    // Safety net. The entrance uses backwards fill, which holds a pin at the
+    // from-keyframe (opacity 0) until its animation actually starts — and an
+    // animation does not advance at all while the tab is backgrounded or
+    // heavily throttled. Measured exactly that: playState "running",
+    // currentTime frozen at 0, pins invisible. So once the cascade has had its
+    // time, drop the class outright; the base state is a fully visible pin, so
+    // the worst case becomes a missing animation rather than a missing person.
+    if (dropThem) {
+      const total = pinned.length * stagger + 500
+      const holderEl = holder.current
+      const settle = window.setTimeout(() => {
+        holderEl?.querySelectorAll('.adda-drop').forEach((el) => el.classList.remove('adda-drop'))
+      }, total + 400)
+      dropTimer.current = settle
+    }
 
     // Frame once per community, and only latch once there is something to
     // frame — the first render happens while members are still loading.
