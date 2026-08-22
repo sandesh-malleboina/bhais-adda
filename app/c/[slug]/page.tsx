@@ -219,7 +219,7 @@ function Board({ slug }: { slug: string | null }) {
 
       {ghosters.length > 0 ? <GhosterBoard ghosters={ghosters} /> : null}
 
-      <div className="flex items-center gap-1 border-b border-line">
+      <div className="flex flex-wrap items-center gap-y-1 border-b border-line">
         <span className="relative flex">
           {(['upcoming', 'older'] as Tab[]).map((t) => (
             <button
@@ -239,20 +239,20 @@ function Board({ slug }: { slug: string | null }) {
           />
         </span>
         {tab === 'upcoming' ? (
-          <span className="ml-auto flex items-center gap-1">
+          <span className="flex w-full items-center gap-1 pb-1 sm:ml-auto sm:w-auto sm:pb-0">
             <button
               onClick={() => setWeekendOnly((v) => !v)}
               className={`rounded-full px-3 py-1 text-xs transition-colors ${
                 weekendOnly ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'
               }`}
             >
-              This weekend
+              this weekend
             </button>
             <button
               onClick={() => setSort((s) => (s === 'date' ? 'top' : 'date'))}
               className="rounded-full px-3 py-1 text-xs text-muted hover:text-ink"
             >
-              {sort === 'date' ? 'Sort by top' : 'Sort by date'}
+              {sort === 'date' ? 'sort by top' : 'sort by date'}
             </button>
           </span>
         ) : null}

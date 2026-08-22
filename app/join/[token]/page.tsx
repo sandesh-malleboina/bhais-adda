@@ -133,6 +133,8 @@ export default function JoinPage() {
       </button>
       <p className="mt-4 text-xs text-muted">
         We only ever store your name, your picture, the pin you drop and an optional one-line status.
+        Please don&apos;t add phone numbers, emails or anything private — this is a closed circle and
+        everyone in it already knows how to reach you.
       </p>
     </Frame>
   )

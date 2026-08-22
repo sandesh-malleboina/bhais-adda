@@ -32,7 +32,12 @@ function escapeHtml(value: string): string {
  * so it all goes through escapeHtml — a display name is a perfectly good place
  * to hide a <script> tag otherwise.
  */
-function pinHtml(member: CommunityMember, isMe: boolean, dropIndex: number): string {
+function pinHtml(
+  member: CommunityMember,
+  isMe: boolean,
+  dropIndex: number,
+  stagger: number
+): string {
   const name = escapeHtml(member.display_name)
   const away = member.away_until && isTodayOrLater(member.away_until)
   const inner = member.avatar_url
@@ -41,7 +46,12 @@ function pinHtml(member: CommunityMember, isMe: boolean, dropIndex: number): str
   const badge = member.emoji
     ? `<span class="adda-pin-emoji">${escapeHtml(member.emoji)}</span>`
     : ''
-  const drop = dropIndex >= 0 ? ` adda-drop" style="--i:${Math.min(dropIndex, 12)}` : ''
+  // --i is no longer clamped. It used to stop at 12, which meant every pin past
+  // the twelfth shared one delay and the tail of a big roster all landed at
+  // once. Instead the per-pin step shrinks as the roster grows, so the whole
+  // cascade still finishes in about the same time however many people there are.
+  const drop =
+    dropIndex >= 0 ? ` adda-drop" style="--i:${dropIndex};--step:${stagger}ms` : ''
   return `<div class="adda-pin${isMe ? ' is-me' : ''}${drop}${away ? ' is-away' : ''}" title="${name}${away ? ' (away)' : ''}">${inner}${badge}</div>`
 }
 
@@ -184,13 +194,17 @@ export default function MapCanvas({
     const offsets = fanOutOffsets(pinned)
     const dropThem = droppedFor.current !== fitKey && pinned.length > 0
     if (dropThem) droppedFor.current = fitKey
+    // Keep the whole cascade inside roughly 900ms: generous gaps for a small
+    // group, tighter ones for a crowd, never so tight it stops reading as a
+    // cascade.
+    const stagger = Math.max(18, Math.min(70, Math.round(900 / Math.max(pinned.length, 1))))
 
     pinned.forEach((member, index) => {
       const [dx, dy] = offsets.get(index) ?? [0, 0]
       const marker = L.marker([member.lat as number, member.lng as number], {
         icon: L.divIcon({
           className: '',
-          html: pinHtml(member, member.user_id === meId, dropThem ? index : -1),
+          html: pinHtml(member, member.user_id === meId, dropThem ? index : -1, stagger),
           iconSize: [44, 44],
           // Shifting the anchor moves the icon only; the latlng stays exact.
           iconAnchor: [22 - dx, 22 - dy],

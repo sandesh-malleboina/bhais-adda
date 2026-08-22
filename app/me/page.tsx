@@ -261,6 +261,12 @@ function MeView() {
             className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
           />
           <span className="mt-1 block text-xs text-muted">Optional · {140 - status.length} left</span>
+          {/* Said at the exact moment someone could type the wrong thing, which
+              is the only place a warning like this actually works. */}
+          <span className="mt-2 block rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent">
+            No phone numbers, emails or anything private — everyone here already knows you and has
+            your number. This is for &ldquo;free after 8&rdquo;, not contact details.
+          </span>
         </label>
       </section>
 

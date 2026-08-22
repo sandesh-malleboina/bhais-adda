@@ -78,7 +78,7 @@ export default function MemberList({
                 </span>
               </span>
               {member.away_until && isTodayOrLater(member.away_until) ? (
-                <span className="text-xs" title={`Away till ${member.away_until}`}>✈️</span>
+                <span className="text-xs" title={`MIA till ${member.away_until}`}>😶‍🌫️</span>
               ) : null}
               {kmOf(member) != null ? (
                 <span className="text-[10px] text-muted">{prettyKm(kmOf(member) as number)}</span>

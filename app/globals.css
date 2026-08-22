@@ -174,14 +174,16 @@ button:active { transform: scale(0.97); }
 
 /* ------------------------------------------------------- away members ------ */
 
-.adda-pin.is-away img,
-.adda-pin.is-away .adda-pin-fallback {
+/* Dim the whole pin, not just the photo: the emoji badge and the MIA marker
+   are part of the same person, and leaving them at full strength made an away
+   pin look half-faded rather than away. */
+.adda-pin.is-away {
   opacity: 0.55;
   filter: grayscale(0.4);
 }
 
 .adda-pin.is-away::after {
-  content: '✈️';
+  content: '😶‍🌫️';
   position: absolute;
   left: -4px;
   top: -4px;
@@ -266,7 +268,8 @@ button:active { transform: scale(0.97); }
 }
 .adda-drop {
   animation: pin-drop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
+  /* --step is set per render from the roster size; see pinHtml. */
+  animation-delay: calc(var(--i, 0) * var(--step, 70ms));
 }
 
 /* 3 · the ghost arrives with a wobble and stays */
@@ -321,4 +324,34 @@ button:active { transform: scale(0.97); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background: var(--color-line); }
+}
+
+/* ------------------------------------------------------ page transitions ---- */
+/* Driven by app/template.tsx. `backwards` and no forwards fill on purpose: the
+   from-state applies before the first frame, and the element reverts to having
+   no transform at all afterwards. A lingering translateX(0) would count as a
+   transform and become the containing block for the position:fixed roster
+   sheet, moving it. */
+
+@keyframes page-from-right {
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes page-from-left {
+  from { opacity: 0; transform: translate3d(-18px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes page-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.page-from-right { animation: page-from-right 240ms cubic-bezier(0.22, 0.8, 0.28, 1) backwards; }
+.page-from-left  { animation: page-from-left  240ms cubic-bezier(0.22, 0.8, 0.28, 1) backwards; }
+.page-fade       { animation: page-fade       180ms ease-out backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-from-right, .page-from-left, .page-fade { animation: none; }
 }

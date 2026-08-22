@@ -84,7 +84,7 @@ export default function Landing({
       <section className="mx-auto grid max-w-5xl items-center gap-12 px-5 py-14 lg:grid-cols-2 lg:py-20">
         <div className="flex flex-col items-start gap-5">
           <span className="rounded-full bg-accent-soft px-3.5 py-1.5 text-[13px] font-medium text-accent">
-            invite-only · no sign-up
+            invite-only · no sign-up · closed by design
           </span>
           <h1 className="text-[40px] font-semibold leading-[1.06] tracking-tight text-pretty sm:text-[52px]">
             Your people on a map. Your plans on a board.
@@ -142,6 +142,11 @@ export default function Landing({
               A personal invite link is the only way in. No directory, no search, no public
               profiles — a dead end on purpose for everyone else.
             </p>
+            <p className="mt-3 leading-relaxed text-muted text-pretty">
+              This isn’t a place to meet people. It’s for a circle that already exists — the
+              group chat that can never decide where to go. Nobody arrives here by searching,
+              stumbling in, or asking nicely. Someone you know hands you the door.
+            </p>
           </div>
           <div className="mt-9 grid gap-4 sm:grid-cols-3">
             {DOOR.map((d) => (
@@ -190,11 +195,13 @@ export default function Landing({
         <div className="mx-auto grid max-w-5xl gap-4 px-5 py-14 sm:grid-cols-2">
           <div className="rounded-card border border-line bg-paper p-7">
             <div aria-hidden className="text-[26px] leading-none">🔒</div>
-            <h3 className="mt-3 text-lg font-semibold">Yours stays yours</h3>
+            <h3 className="mt-3 text-lg font-semibold">Don’t put anything here</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              The whole profile is a name, a picture, an emoji, a one-line status and the pin you
-              choose to drop. Every circle’s map is fenced off by row-level security — tested, not
-              assumed.
+              No phone numbers, no email addresses, no ID or payment details — not in your status,
+              not in a plan. Everyone here already knows you; they have your number. The whole
+              profile is a name, a picture, an emoji, one line and a pin, and that is all it should
+              ever be. Every circle’s map is fenced off by row-level security, tested rather than
+              assumed — but the surest way to keep something private is to not type it.
             </p>
           </div>
           <div className="rounded-card border border-line bg-paper p-7">
@@ -261,7 +268,7 @@ function MapArt() {
 
       <Pin left="12%" top="60%" initial="T" badge="🎸" />
       <Pin left="70%" top="55%" initial="S" badge="🏍️" me />
-      <Pin left="14%" top="22%" initial="K" badge="✈️" away />
+      <Pin left="14%" top="22%" initial="K" badge="😶‍🌫️" away />
       <Pin left="47%" top="72%" initial="A" badge="🥾" />
 
       {/* the open member card */}

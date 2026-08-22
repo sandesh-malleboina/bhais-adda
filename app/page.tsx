@@ -125,10 +125,12 @@ function MapView() {
                 title="Community settings"
                 className="grid size-8 place-items-center rounded-full border border-line bg-surface/95 shadow-sm backdrop-blur"
               >
+                {/* A pencil, not a cog: the eight-spoke cog reads as a sun at
+                    16px, which is exactly how it looked. */}
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-                  <circle cx="12" cy="12" r="3.2" />
-                  <path d="M12 3.6v2M12 18.4v2M4.6 12h2M17.4 12h2M6.7 6.7l1.4 1.4M15.9 15.9l1.4 1.4M17.3 6.7l-1.4 1.4M8.1 15.9l-1.4 1.4" />
+                     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M4 20h4L20 8a2.8 2.8 0 0 0-4-4L4 16v4z" />
+                  <path d="M14.5 5.5 18.5 9.5" />
                 </svg>
               </button>
             </div>
@@ -151,12 +153,9 @@ function MapView() {
               isMe={picked.user_id === userId}
               myPin={myPin}
               shareSlug={selected.slug}
-              // A leader cannot remove a fellow leader; a super admin can
-              // remove anyone but themselves. That is what "super lead
-              // controls" means in practice.
               // Nobody removes the sitting leader, super lead included: that
               // would leave the community with nobody in charge. Hand over
-              // first from /admin, then remove.
+              // first, then remove.
               canKick={
                 picked.user_id !== userId &&
                 picked.role !== 'leader' &&

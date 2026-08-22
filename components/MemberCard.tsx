@@ -111,10 +111,11 @@ export default function MemberCard({
             ) : null}
             {isOg(member.joined_at, communityCreatedAt) ? (
               <span
-                title="here since the beginning"
-                className="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-medium text-muted"
+                title="OG member"
+                aria-label="OG member"
+                className="rounded-full bg-paper px-1.5 py-0.5 text-[11px] leading-none"
               >
-                og
+                🗿
               </span>
             ) : null}
           </div>
@@ -127,7 +128,7 @@ export default function MemberCard({
           </p>
           {away ? (
             <p className="mt-1 inline-flex rounded-full bg-paper px-2 py-0.5 text-xs text-muted">
-              ✈️ MIA till {prettyDate(member.away_until as string)}
+              😶‍🌫️ MIA till {prettyDate(member.away_until as string)}
             </p>
           ) : null}
         </div>
@@ -141,16 +142,28 @@ export default function MemberCard({
       </div>
 
       {canKick && !isMe ? (
-        <div className="mt-2 text-right text-xs">
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2 text-xs">
           {kickArmed ? (
-            <span className="inline-flex items-center gap-2">
+            <>
               <span className="text-muted">kick them from the community?</span>
-              <button onClick={onKick} className="font-medium text-down">kick</button>
-              <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">nvm</button>
-            </span>
+              <button
+                onClick={onKick}
+                className="rounded-full bg-down px-3 py-1 font-medium text-white"
+              >
+                kick out
+              </button>
+              <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">
+                nvm
+              </button>
+            </>
           ) : (
-            <button onClick={() => setKickArmed(true)} className="text-muted hover:text-down">
-              kick someone out…
+            // Was plain grey text, indistinguishable from a label. A destructive
+            // action should look like one before it is armed, not only after.
+            <button
+              onClick={() => setKickArmed(true)}
+              className="rounded-full border border-down/40 px-3 py-1 font-medium text-down transition-colors hover:bg-down hover:text-white"
+            >
+              kick out
             </button>
           )}
         </div>
