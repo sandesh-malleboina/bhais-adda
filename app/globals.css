@@ -149,14 +149,16 @@ body {
 }
 
 /* ---------------------------------------------------------- date inputs ---- */
-/* WebKit hides the picker indicator behind a low opacity, which on a phone left
-   the field looking like a bare dropdown with no way in. */
+/* The native indicator is made invisible rather than removed. Chrome draws one
+   and WebKit on iOS draws none at all, so relying on it meant the icon simply
+   did not exist on a phone. DateTimeField paints our own on top; keeping the
+   native one present but transparent means a tap in that spot still opens the
+   platform picker where there is one. display:none would throw that away. */
 input[type='date']::-webkit-calendar-picker-indicator,
 input[type='time']::-webkit-calendar-picker-indicator,
 input[type='datetime-local']::-webkit-calendar-picker-indicator {
-  opacity: 1;
+  opacity: 0;
   cursor: pointer;
-  padding-left: 6px;
 }
 
 /* iOS in particular collapses these to their content width, which makes them

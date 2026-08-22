@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { EVENT_KINDS, PICKABLE_KINDS, kindOf, type EventKind } from '@/lib/events'
+import DateTimeField from './DateTimeField'
 import { isSafeLink, todayISO } from '@/lib/geo'
 import type { EventRow } from '@/lib/types'
 
@@ -161,18 +162,8 @@ export default function EventComposer({
             className={`${extraInput} resize-y`}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-            <input
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
-            />
+            <DateTimeField type="date" value={date} onChange={setDate} ariaLabel="Date" />
+            <DateTimeField type="time" value={time} onChange={setTime} ariaLabel="Time" />
             <span className="text-xs text-muted">time optional</span>
           </div>
 

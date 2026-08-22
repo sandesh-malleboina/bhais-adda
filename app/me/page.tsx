@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import AppShell, { useAdda } from '@/components/AppShell'
 import AvatarUpload from '@/components/AvatarUpload'
 import EmojiGrid from '@/components/EmojiGrid'
+import DateTimeField from '@/components/DateTimeField'
 import { Spinner } from '@/components/Spinner'
 import { supabase } from '@/lib/supabase/browser'
 import type { CommunityMember } from '@/lib/types'
@@ -231,11 +232,11 @@ function MeView() {
         <label className="block">
           <span className="text-sm font-medium">Out of town?</span>
           <span className="mt-1 flex items-center gap-2">
-            <input
+            <DateTimeField
               type="date"
               value={awayUntil}
-              onChange={(e) => setAwayUntil(e.target.value)}
-              className="rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
+              onChange={setAwayUntil}
+              ariaLabel="Away until"
             />
             {awayUntil ? (
               <button
