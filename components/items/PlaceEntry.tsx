@@ -1,7 +1,7 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import Overlay from './Overlay'
+import Overlay from '../Overlay'
 import { ItemBadge } from './ItemIcon'
 import { Spinner } from '../Spinner'
 

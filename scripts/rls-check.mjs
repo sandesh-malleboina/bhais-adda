@@ -89,6 +89,9 @@ async function signedInClient(user) {
 async function cleanup() {
   for (const id of made.communities) await db.from('communities').delete().eq('id', id)
   for (const id of made.users) await db.auth.admin.deleteUser(id)
+  // The notes checks make a test user a super admin for two queries. If the run
+  // died in between, that row would outlive it — so clear it unconditionally.
+  await db.from('app_admins').delete().like('email', 'rlscheck.%@bhais-adda.test')
 }
 
 try {
@@ -440,6 +443,71 @@ try {
     'the leader can hand over — atomically, still exactly one leader',
     handover.data?.ok === true && leadersNow.length === 1 && leadersNow[0] === erin.id,
     JSON.stringify({ handover: handover.data, leadersNow })
+  )
+
+  console.log('\nNotes (one pad per person, and nobody else — not even a super lead):')
+
+  // Alice is a member of Bob's community by now, and so is Erin: they share a
+  // community, which is the only relationship that grants a read anywhere else
+  // in this schema. The pad is the one thing it must not grant.
+  const erinNote = 'bring the speaker, ask rohit about the cab'
+  const wroteOwn = await asErin2.from('notes').upsert({ user_id: erin.id, body: erinNote })
+  check('a member can write their own pad', !wroteOwn.error, wroteOwn.error?.message ?? '')
+
+  const aliceReadsNotes = await asAlice.from('notes').select('user_id, body')
+  check(
+    "a community-mate cannot read your pad",
+    !(aliceReadsNotes.data ?? []).some((n) => n.user_id === erin.id),
+    `saw ${aliceReadsNotes.data?.length ?? 0} rows`
+  )
+
+  const forgedNote = await asAlice.from('notes').insert({ user_id: erin.id, body: 'not yours' })
+  check('cannot write a pad for someone else', Boolean(forgedNote.error), 'insert succeeded')
+
+  async function bodyOf(userId) {
+    const { data } = await db.from('notes').select('body').eq('user_id', userId).maybeSingle()
+    return data?.body ?? null
+  }
+
+  await asAlice.from('notes').update({ body: 'overwritten' }).eq('user_id', erin.id)
+  check(
+    "cannot overwrite someone else's pad",
+    (await bodyOf(erin.id)) === erinNote,
+    `pad now reads ${JSON.stringify(await bodyOf(erin.id))}`
+  )
+
+  await asAlice.from('notes').delete().eq('user_id', erin.id)
+  check("cannot delete someone else's pad", (await bodyOf(erin.id)) === erinNote, 'pad was deleted')
+
+  // "One per account" has to be the database's rule, not the app's.
+  const second = await db.from('notes').insert({ user_id: erin.id, body: 'a second pad' })
+  check(
+    'one pad per account, enforced by the primary key',
+    Boolean(second.error),
+    'a second row was accepted'
+  )
+
+  const tooLong = await asErin2
+    .from('notes')
+    .upsert({ user_id: erin.id, body: 'x'.repeat(4001) })
+  check('the length cap is the database\u2019s, not the form\u2019s', Boolean(tooLong.error), 'over-long body accepted')
+
+  // The claim worth testing: super-admin oversight stops at the pad. Alice is a
+  // super lead for the length of this check and nothing longer.
+  await db.from('app_admins').insert({ email: alice.email })
+  const asSuper = await signedInClient(alice)
+  const superSees = await asSuper.from('notes').select('user_id')
+  const superIsAdmin = await asSuper.from('app_admins').select('email')
+  await db.from('app_admins').delete().eq('email', alice.email)
+  check(
+    'the super lead really is a super lead for this check',
+    (superIsAdmin.data ?? []).length > 0,
+    'app_admins row not visible, so the next check proves nothing'
+  )
+  check(
+    "a super lead cannot read anyone else's pad",
+    !(superSees.data ?? []).some((n) => n.user_id === erin.id),
+    `saw ${superSees.data?.length ?? 0} rows`
   )
 
   console.log('\nAfter joining, Bob’s community becomes visible (the happy path still works):')

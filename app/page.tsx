@@ -6,6 +6,7 @@ import CommunitySettings from '@/components/CommunitySettings'
 import InviteModal from '@/components/InviteModal'
 import MemberCard from '@/components/MemberCard'
 import MemberList from '@/components/MemberList'
+import Notes from '@/components/Notes'
 import { Spinner } from '@/components/Spinner'
 import { RowSkeletons } from '@/components/Skeleton'
 import { supabase } from '@/lib/supabase/browser'
@@ -137,12 +138,18 @@ function MapView() {
           ) : (
             <span />
           )}
-          <button
-            onClick={() => setSheetOpen(true)}
-            className="pointer-events-auto rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm shadow-sm backdrop-blur sm:hidden"
-          >
-            {members.length} people
-          </button>
+          {/* Right-hand group. Notes are account-level, not community-level, so
+              they sit apart from the leader's invite and settings controls — and
+              on a phone this side has room for them where the left does not. */}
+          <div className="flex items-center gap-2">
+            <Notes userId={userId} />
+            <button
+              onClick={() => setSheetOpen(true)}
+              className="pointer-events-auto rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm shadow-sm backdrop-blur sm:hidden"
+            >
+              {members.length} people
+            </button>
+          </div>
         </div>
 
         {/* The clicked-member card */}

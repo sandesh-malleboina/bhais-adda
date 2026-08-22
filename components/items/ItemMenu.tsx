@@ -1,5 +1,5 @@
 'use client'
-import Overlay from './Overlay'
+import Overlay from '../Overlay'
 import { ItemBadge } from './ItemIcon'
 import { ITEM_KINDS, MAX_ITEMS, type ItemKind } from '@/lib/items'
 

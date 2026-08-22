@@ -928,3 +928,41 @@ from public.events e
 left join public.profiles p on p.id = e.author_id;
 
 grant select on public.events_with_author to authenticated;
+
+-- ============================================================================
+-- Migration 007 — one notes pad per person.
+--
+-- A single free-text pad per account. "One per account" is the PRIMARY KEY on
+-- user_id, not a rule the app remembers to follow.
+--
+-- This is the most private table here, and the only one with no shared read at
+-- all. Every other table lets people who share a community see each other's
+-- rows — profiles_read hands your whole profile row to anyone in your
+-- communities, which is exactly why the pad is not a column on profiles. The
+-- policy below is self-only and deliberately has no super-admin exception: a
+-- super lead can see every community and every plan, and still cannot read one
+-- line of this.
+-- ============================================================================
+
+create table if not exists public.notes (
+  user_id    uuid primary key references auth.users on delete cascade,
+  body       text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'notes_body_len') then
+    alter table public.notes
+      add constraint notes_body_len check (char_length(body) <= 4000);
+  end if;
+end $$;
+
+alter table public.notes enable row level security;
+
+drop policy if exists notes_own_all on public.notes;
+create policy notes_own_all on public.notes for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+revoke all on public.notes from anon;

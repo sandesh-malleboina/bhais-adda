@@ -143,6 +143,13 @@ create view event_scores as
   from event_votes group by event_id;
 
 app_admins (email text primary key)   -- seeded with your email
+
+notes (user_id uuid primary key -> auth.users, body text <= 4000, updated_at)
+  -- One pad per person; the primary key IS the "one per account" rule.
+  -- The only table in the schema with no shared read: its policy is
+  -- user_id = auth.uid() for all commands, with no super-admin exception.
+  -- Not a column on profiles, because profiles_read shows your whole row to
+  -- anyone who shares a community with you.
 ```
 
 ### RLS
@@ -211,6 +218,11 @@ Flow:
   the popup.
 - Leader only: **Invite someone** → modal with the generated link, copy button, and the list of live invites
   with revoke.
+- **Your notes**: one free-text pad per account, opened from a button on the map. No title, no tags, no save
+  button — it autosaves 800ms after you stop typing, and on close, blur or the tab going away. Kept in
+  `localStorage` on every keystroke as well, so a failed save or a shut laptop cannot lose it; the button's
+  "you have notes" dot is read from that copy rather than a query, so the map costs nothing extra for the
+  feature existing. The row is fetched only when the pad is opened.
 
 ### 2. `/me` — Profile
 - Edit display name; DP (upload/replace, or "use my Google photo"); emoji from a fixed grid of ~40 (no picker

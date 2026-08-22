@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import Overlay from './Overlay'
+import Overlay from '../Overlay'
 import { ItemBadge } from './ItemIcon'
 import { detectKind, isUsableUrl, itemMeta, type ItemKind } from '@/lib/items'
 

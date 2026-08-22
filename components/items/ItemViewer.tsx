@@ -1,5 +1,5 @@
 'use client'
-import Overlay from './Overlay'
+import Overlay from '../Overlay'
 import { ItemBadge } from './ItemIcon'
 import QrCanvas from '../QrCanvas'
 import { itemMeta, journeyEmbedFor, journeyLinkFor, type PlanItem } from '@/lib/items'

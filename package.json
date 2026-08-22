@@ -9,7 +9,8 @@
     "start": "next start",
     "seed:admin": "node scripts/seed-admin.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
-    "check:rls": "node scripts/rls-check.mjs"
+    "check:rls": "node scripts/rls-check.mjs",
+    "measure": "node scripts/measure-egress.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.111.0",
