@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import NavTracker from '@/components/NavTracker'
 import RegisterSW from '@/components/RegisterSW'
 
 /**
@@ -69,6 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <RegisterSW />
+        <NavTracker />
         {children}
       </body>
     </html>

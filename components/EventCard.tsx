@@ -147,13 +147,16 @@ export default function EventCard({
           {(event.venue || ytId || spotify || ticketLink || event.pay_link || event.photos_link) ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {event.venue ? (
-                <button onClick={() => setJourneyOpen((v) => !v)} className={chip}>
-                  📍 {event.venue} {journeyOpen ? '▴' : '▾'}
+                <button onClick={() => setJourneyOpen((v) => !v)} className={`${chip} max-w-full`}>
+                  {/* A full address is long enough to push the chip row past a
+                      phone's width, and a chip cannot wrap inside itself. */}
+                  <span className="truncate">📍 {event.venue}</span>
+                  <span aria-hidden>{journeyOpen ? '▴' : '▾'}</span>
                 </button>
               ) : null}
               {ytId || spotify ? (
                 <button onClick={() => setVideoOpen((v) => !v)} className={chip}>
-                  {ytId ? '▶️ Video' : '🎵 Music'} {videoOpen ? '▴' : '▾'}
+                  {ytId ? '▶️ video' : '🎵 music'} {videoOpen ? '▴' : '▾'}
                 </button>
               ) : null}
               {ticketLink ? (
