@@ -4,27 +4,18 @@ import { kindOf } from '@/lib/events'
 import { burstAt } from '@/lib/confetti'
 import QrCanvas from './QrCanvas'
 import {
-  detectKind,
-  isUsableLink,
-  linkMeta,
-  linksFromLegacy,
-  parseLinks,
-  type EventLink,
-} from '@/lib/links'
+  canRemoveItem,
+  itemsFromLegacy,
+  parseItems,
+  type PlanItem,
+} from '@/lib/items'
+import ItemBubbles from './items/ItemBubbles'
+import ItemViewer from './items/ItemViewer'
 import {
-  downloadIcs,
-  icsFor,
-  isSafeLink,
-  journeyEmbedUrl,
   linkifyParts,
-  pickMediaUrl,
   prettyDate,
   prettyTime,
   relativeDay,
-  spotifyEmbed,
-  venueSearchUrl,
-  youtubeEmbedUrl,
-  youtubeId,
 } from '@/lib/geo'
 import type { EventRow, Rsvp } from '@/lib/types'
 import { Avatar } from './AppShell'
@@ -43,6 +34,7 @@ export default function EventCard({
   onEdit,
   onCome,
   onGhostToggle,
+  onRemoveItem,
 }: {
   event: EventRow
   rsvps: Rsvp[]
@@ -57,14 +49,16 @@ export default function EventCard({
   onEdit: () => void
   onCome: () => Promise<string | null>
   onGhostToggle: (userId: string, ghosted: boolean) => void
+  /** Removing an attached item. Absent means the viewer may only look. */
+  onRemoveItem?: (itemId: string) => void
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [confirmingCome, setConfirmingCome] = useState(false)
   const [coming, setComing] = useState(false)
   const [comeError, setComeError] = useState<string | null>(null)
-  // One panel at a time. Three independent booleans let every panel be open at
-  // once, stacking embeds down the card and giving no clue which chip you tapped.
-  const [panel, setPanel] = useState<'journey' | 'video' | 'pay' | null>(null)
+  // Exactly one item open at a time, and in an overlay rather than inline — an
+  // embed stacked inside the card pushed everything below it down the page.
+  const [viewing, setViewing] = useState<PlanItem | null>(null)
   const [ghostPanel, setGhostPanel] = useState(false)
   const comeBtn = useRef<HTMLButtonElement>(null)
 
@@ -72,27 +66,11 @@ export default function EventCard({
   const time = prettyTime(event.starts_at)
   const score = event.ups - event.downs
   const iAmComing = rsvps.some((r) => r.user_id === meId)
-  // The links list, or the legacy columns for anything saved before migration
-  // 005. A media link pasted straight into the description still counts, which
-  // is how most people actually share a trailer.
-  const stored = parseLinks(event.links)
-  const links = stored.length ? stored : linksFromLegacy(event)
-  const pastedMedia = pickMediaUrl(null, event.description)
-  const allLinks: EventLink[] =
-    pastedMedia && !links.some((l) => l.url === pastedMedia)
-      ? [...links, { kind: detectKind(pastedMedia), url: pastedMedia }]
-      : links
+  // Items, or whatever an older plan can be read as — its links array, the
+  // three legacy columns, or a typed venue as a place with a name but no pin.
+  const stored = parseItems(event.items)
+  const items = stored.length ? stored : itemsFromLegacy(event)
 
-  const embedded = allLinks.find((l) => l.kind === 'video' || l.kind === 'music') ?? null
-  const mediaUrl = embedded?.url ?? null
-  const payLink = allLinks.find((l) => l.kind === 'pay')?.url ?? null
-  const ytId = mediaUrl ? youtubeId(mediaUrl) : null
-  const spotify = !ytId && mediaUrl ? spotifyEmbed(mediaUrl) : null
-  // Everything that is not the one embedded player and not the pay link is a
-  // plain chip that navigates away.
-  const plainLinks = allLinks.filter(
-    (l) => l.url !== mediaUrl && l.kind !== 'pay' && isUsableLink(l.url, l.kind)
-  )
   const isAuthor = event.author_id === meId
   const ghosts = rsvps.filter((r) => r.ghosted)
 
@@ -104,10 +82,6 @@ export default function EventCard({
     if (failure) setComeError(failure)
     else if (rect) burstAt(rect.left + rect.width / 2, rect.top + rect.height / 2)
     setConfirmingCome(false)
-  }
-
-  function toggle(next: 'journey' | 'video' | 'pay') {
-    setPanel((current) => (current === next ? null : next))
   }
 
   const chip =
@@ -174,117 +148,11 @@ export default function EventCard({
             </p>
           ) : null}
 
-          {/* Extras — each chip exists only when the author filled it in. */}
-          {event.venue || ytId || spotify || plainLinks.length > 0 || payLink ? (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {event.venue ? (
-                <button
-                  onClick={() => toggle('journey')}
-                  aria-expanded={panel === 'journey'}
-                  className={`${panel === 'journey' ? chipOpen : chip} max-w-full`}
-                >
-                  {/* A full address is long enough to push the chip row past a
-                      phone's width, and a chip cannot wrap inside itself. */}
-                  <span className="truncate">📍 {event.venue}</span>
-                  <span aria-hidden>{panel === 'journey' ? '▴' : '▾'}</span>
-                </button>
-              ) : null}
-              {ytId || spotify ? (
-                <button
-                  onClick={() => toggle('video')}
-                  aria-expanded={panel === 'video'}
-                  className={panel === 'video' ? chipOpen : chip}
-                >
-                  {ytId ? '▶️ video' : '🎵 music'} {panel === 'video' ? '▴' : '▾'}
-                </button>
-              ) : null}
-              {payLink ? (
-                <button
-                  onClick={() => toggle('pay')}
-                  aria-expanded={panel === 'pay'}
-                  className={panel === 'pay' ? chipOpen : chip}
-                >
-                  💸 settle up {panel === 'pay' ? '▴' : '▾'}
-                </button>
-              ) : null}
-              {plainLinks.map((l) => {
-                const meta = linkMeta(l.kind)
-                return (
-                  <a
-                    key={l.url}
-                    href={l.url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className={`${chip} max-w-full`}
-                    title={meta.long}
-                  >
-                    <span className="truncate">
-                      {meta.emoji} {meta.label}
-                    </span>
-                  </a>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {panel === 'video' && ytId ? (
-            <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
-              <iframe
-                src={youtubeEmbedUrl(ytId)}
-                title="Video"
-                className="aspect-video w-full border-0"
-                loading="lazy"
-                allow="accelerometer; encrypted-media; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ) : null}
-
-          {panel === 'video' && spotify ? (
-            <div className="animate-rise mt-2 overflow-hidden rounded-xl">
-              <iframe
-                src={spotify.src}
-                title="Music"
-                className="w-full border-0"
-                style={{ height: spotify.tall ? 352 : 152 }}
-                loading="lazy"
-                allow="encrypted-media"
-              />
-            </div>
-          ) : null}
-
-          {panel === 'pay' && payLink ? (
-            <div className="animate-rise mt-2 flex flex-col items-center gap-2 rounded-lg border border-line bg-surface p-3">
-              <QrCanvas value={payLink} />
-              <p className="text-xs text-muted">scan to pay, or</p>
-              <a
-                href={payLink}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white"
-              >
-                open the payment link
-              </a>
-            </div>
-          ) : null}
-
-          {/* Journey preview: keyless Google embed, loaded only when opened. */}
-          {panel === 'journey' && event.venue ? (
-            <div className="animate-rise mt-2 overflow-hidden rounded-lg border border-line">
-              <iframe
-                src={journeyEmbedUrl(event.venue, myPin)}
-                title={`Route to ${event.venue}`}
-                className="h-52 w-full border-0"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-              <a
-                href={venueSearchUrl(event.venue)}
-                target="_blank" rel="noreferrer noopener"
-                className="block bg-paper px-3 py-1.5 text-center text-xs text-accent hover:underline"
-              >
-                open in Google Maps →
-              </a>
+          {/* Attached items — one row of bubbles, fixed height however many
+              there are, in place of a chip row that wrapped to three lines. */}
+          {items.length > 0 ? (
+            <div className="mt-2.5">
+              <ItemBubbles items={items} onOpen={setViewing} />
             </div>
           ) : null}
 
@@ -312,14 +180,6 @@ export default function EventCard({
                   🙋 I&apos;m pulling up
                 </button>
               )}
-              <button
-                onClick={() => downloadIcs(`${event.title.slice(0, 30)}.ics`, icsFor(event))}
-                className="rounded-full border border-line px-3 py-1.5 text-xs transition-colors hover:bg-accent-soft hover:text-accent"
-                title="Add to your calendar"
-                aria-label="Add to your calendar"
-              >
-                🗓️
-              </button>
               {rsvps.length > 0 ? <ComingFaces rsvps={rsvps} /> : null}
               {comeError ? <span className="text-xs text-down">{comeError}</span> : null}
             </div>
@@ -376,6 +236,19 @@ export default function EventCard({
           </div>
         </div>
       </div>
+      {viewing ? (
+        <ItemViewer
+          item={viewing}
+          myPin={myPin}
+          addedBy={viewing.by === meId ? 'you' : undefined}
+          canRemove={canRemoveItem(viewing, meId, event.author_id, canDelete)}
+          onRemove={() => {
+            onRemoveItem?.(viewing.id)
+            setViewing(null)
+          }}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
     </article>
   )
 }

@@ -21,7 +21,44 @@ const leaderEmail = emailArg.toLowerCase()
 const slug = slugArg
 const name = nameArg || slug
 
-/** Mirrors detectKind() in lib/links.ts, for the handful of hosts seeded here. */
+/**
+ * Mirrors lib/items.ts for the handful of hosts seeded here. The place gets real
+ * coordinates so the seeded plans exercise the pin path, not just the legacy
+ * name-only fallback.
+ */
+const PLACES = {
+  'Skandagiri': [13.5049, 77.6866],
+  'Naru Noodle Bar, Bengaluru': [12.9698, 77.5972],
+  'Rex Theatre, Brigade Road': [12.9724, 77.6079],
+  'Play Arena, Sarjapur Road, Bengaluru': [12.9096, 77.6874],
+  'Embassy International Riding School, Bengaluru': [13.1512, 77.6291],
+  'Gokarna': [14.5479, 74.3188],
+  'Alsisar Mahal, Rajasthan': [28.0154, 75.2807],
+  'Nagarjuna, Residency Road, Bengaluru': [12.9679, 77.6033],
+  'KSR Bengaluru City Junction': [12.9784, 77.5713],
+}
+
+let itemSeq = 0
+function planItems(plan) {
+  const out = []
+  const at = PLACES[plan.venue]
+  if (plan.venue) {
+    out.push({
+      id: 'seed' + (++itemSeq),
+      kind: 'place',
+      label: plan.venue,
+      ...(at ? { lat: at[0], lng: at[1] } : {}),
+    })
+  }
+  for (const [url, forced] of [[plan.link, null], [plan.pay, 'pay'], [plan.photos, 'photos'], [plan.chat, 'chat']]) {
+    if (!url) continue
+    const kind = forced ?? detectKind(url)
+    out.push({ id: 'seed' + (++itemSeq), kind: kind === 'other' ? 'ticket' : kind, url })
+  }
+  return out.slice(0, 10)
+}
+
+/** Mirrors detectKind() in lib/items.ts, for the handful of hosts seeded here. */
 function detectKind(url) {
   const host = (() => { try { return new URL(url).hostname.toLowerCase() } catch { return '' } })()
   if (/^upi:\/\//i.test(url)) return 'pay'
@@ -253,9 +290,7 @@ await db.from('events').delete().eq('community_id', community.id)
 let n = 0
 for (const plan of PLANS) {
   const author = roster[n % roster.length]
-  const { data: event, error } = await db
-    .from('events')
-    .insert({
+  const row = {
       community_id: community.id,
       author_id: author,
       kind: plan.kind,
@@ -266,8 +301,9 @@ for (const plan of PLANS) {
       ups: plan.ups,
       downs: plan.downs,
       venue: plan.venue,
-      // Both shapes: `links` is the source of truth, the three legacy columns
-      // are the fallback for a client running before migration 005.
+      // Every shape: `items` is the source of truth, `links` and the three
+      // legacy columns are the fallback for a client on an older build.
+      items: planItems(plan),
       links: [
         ...(plan.link ? [{ kind: detectKind(plan.link), url: plan.link }] : []),
         ...(plan.pay ? [{ kind: 'pay', url: plan.pay }] : []),
@@ -277,9 +313,17 @@ for (const plan of PLANS) {
       link: plan.link ?? null,
       pay_link: plan.pay ?? null,
       photos_link: plan.photos ?? null,
-    })
-    .select('id')
-    .single()
+  }
+
+  // Degrade the same way the app does rather than losing the plan: drop the
+  // column the database does not have yet and try again. Anything dropped is
+  // re-derived on read from the legacy columns.
+  let { data: event, error } = await db.from('events').insert(row).select('id').single()
+  for (const column of ['items', 'links']) {
+    if (!error || !new RegExp(column, 'i').test(error.message)) break
+    const { [column]: _dropped, ...rest } = row
+    ;({ data: event, error } = await db.from('events').insert(rest).select('id').single())
+  }
   if (error) {
     console.error(`  skip plan "${plan.title}": ${error.message}`)
     continue

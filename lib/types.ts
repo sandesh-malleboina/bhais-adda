@@ -1,4 +1,5 @@
 import type { EventLink } from './links'
+import type { PlanItem } from './items'
 
 export type Role = 'leader' | 'member'
 
@@ -70,7 +71,9 @@ export type EventRow = {
   ups: number
   downs: number
   venue: string | null
-  /** One list, any number of kinds — see lib/links.ts. */
+  /** Attached items — see lib/items.ts. */
+  items: PlanItem[]
+  /** Superseded by `items`; still read when migrating an older plan. */
   links: EventLink[]
   /**
    * Legacy single-purpose columns. Still read as a fallback for rows written

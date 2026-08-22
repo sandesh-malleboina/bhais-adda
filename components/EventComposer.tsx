@@ -4,15 +4,18 @@ import { EVENT_KINDS, PICKABLE_KINDS, kindOf, type EventKind } from '@/lib/event
 import DateTimeField from './DateTimeField'
 import { todayISO } from '@/lib/geo'
 import {
-  LINK_KINDS,
-  detectKind,
-  isUsableLink,
-  linkMeta,
-  linksFromLegacy,
-  parseLinks,
-  type EventLink,
-  type LinkKind,
-} from '@/lib/links'
+  MAX_ITEMS,
+  itemsFromLegacy,
+  newItemId,
+  parseItems,
+  type ItemKind,
+  type PlanItem,
+} from '@/lib/items'
+import ItemBubbles from './items/ItemBubbles'
+import ItemMenu from './items/ItemMenu'
+import LinkEntry from './items/LinkEntry'
+import PlaceEntry from './items/PlaceEntry'
+import ItemViewer from './items/ItemViewer'
 import type { EventRow } from '@/lib/types'
 
 export type NewEvent = {
@@ -21,28 +24,29 @@ export type NewEvent = {
   description: string
   starts_on: string
   starts_at: string | null
-  venue: string | null
-  links: EventLink[]
-}
-
-/** A row being edited: an empty url is a row not yet filled in, not a deletion. */
-type Draft = { id: number; kind: LinkKind; url: string; auto: boolean }
-
-let nextRowId = 1
-function emptyRow(): Draft {
-  return { id: nextRowId++, kind: 'other', url: '', auto: true }
+  items: PlanItem[]
 }
 
 /**
  * Composer for new plans, and (via `initial`) the editor for existing ones.
- * The fast path is still chip → title → post; links are a list you can ignore.
+ * The fast path is still chip → title → post; attached items are optional and
+ * cost one tap to ignore.
  */
 export default function EventComposer({
   initial,
+  meId,
+  mapCenter,
+  myPin,
   onPost,
   onCancel,
 }: {
   initial?: EventRow
+  /** Stamped on each item so we know who may take it off again. */
+  meId: string
+  /** Where the place map opens before anything is picked — the community's centre. */
+  mapCenter: [number, number]
+  /** The viewer's own pin, so a place preview can show the route from it. */
+  myPin: { lat: number; lng: number } | null
   onPost: (draft: NewEvent) => Promise<string | null>
   onCancel?: () => void
 }) {
@@ -53,18 +57,17 @@ export default function EventComposer({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [date, setDate] = useState(initial?.starts_on ?? todayISO())
   const [time, setTime] = useState(initial?.starts_at?.slice(0, 5) ?? '')
-  const [venue, setVenue] = useState(initial?.venue ?? '')
-  // Rows in the links list. Existing plans come from `links`, or from the legacy
-  // columns for anything saved before migration 005.
-  const [rows, setRows] = useState<Draft[]>(() => {
-    const existing = initial
-      ? parseLinks(initial.links).length
-        ? parseLinks(initial.links)
-        : linksFromLegacy(initial)
-      : []
-    const asRows = existing.map((l) => ({ id: nextRowId++, kind: l.kind, url: l.url, auto: false }))
-    return asRows.length ? [...asRows, emptyRow()] : [emptyRow()]
+  // Attached items. An existing plan comes from `items`; anything saved before
+  // that migration is read out of `links`, the three legacy columns, or the typed
+  // venue — see itemsFromLegacy.
+  const [items, setItems] = useState<PlanItem[]>(() => {
+    if (!initial) return []
+    const stored = parseItems(initial.items)
+    return stored.length ? stored : itemsFromLegacy(initial)
   })
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [entry, setEntry] = useState<ItemKind | null>(null)
+  const [viewing, setViewing] = useState<PlanItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,8 +87,9 @@ export default function EventComposer({
     setDescription('')
     setDate(todayISO())
     setTime('')
-    setVenue('')
-    setRows([emptyRow()])
+    setItems([])
+    setMenuOpen(false)
+    setEntry(null)
     setError(null)
     setOpen(false)
     onCancel?.()
@@ -96,20 +100,8 @@ export default function EventComposer({
       setError('Give it a title.')
       return
     }
-    // Empty rows are simply not saved; a filled-in one that is not a link is a
-    // mistake worth stopping for, and we can say which one.
-    const filled = rows.filter((r) => r.url.trim())
-    for (const row of filled) {
-      if (!isUsableLink(row.url, row.kind)) {
-        const meta = linkMeta(row.kind)
-        setError(
-          `That ${meta.long} doesn't look like a link (${
-            row.kind === 'pay' ? 'https:// or upi://' : 'https://'
-          }).`
-        )
-        return
-      }
-    }
+    // Nothing to validate here: an item can only be added through a sheet that
+    // already refused an unusable URL or an unset pin.
     setBusy(true)
     const failure = await onPost({
       kind,
@@ -117,8 +109,7 @@ export default function EventComposer({
       description: description.trim(),
       starts_on: date,
       starts_at: time || null,
-      venue: venue.trim() || null,
-      links: filled.map((r) => ({ kind: r.kind, url: r.url.trim() })),
+      items,
     })
     setBusy(false)
     if (failure) setError(failure)
@@ -128,32 +119,14 @@ export default function EventComposer({
   const extraInput =
     'w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent'
 
-  /**
-   * Typing a URL re-guesses the kind, but only while the guess has never been
-   * overridden — otherwise correcting the kind and then fixing a typo in the URL
-   * would silently undo the correction.
-   */
-  function setUrl(id: number, url: string) {
-    setRows((current) => {
-      const next = current.map((r) =>
-        r.id === id ? { ...r, url, kind: r.auto ? detectKind(url) : r.kind } : r
-      )
-      // Always keep exactly one trailing blank, so the list grows as it is used
-      // and never asks to be "added to" first.
-      const filled = next.filter((r) => r.url.trim())
-      return [...filled, emptyRow()]
-    })
+  function addItem(item: PlanItem) {
+    setItems((current) => (current.length >= MAX_ITEMS ? current : [...current, item]))
+    setEntry(null)
   }
 
-  function setRowKind(id: number, kind: LinkKind) {
-    setRows((current) => current.map((r) => (r.id === id ? { ...r, kind, auto: false } : r)))
-  }
-
-  function dropRow(id: number) {
-    setRows((current) => {
-      const kept = current.filter((r) => r.id !== id && r.url.trim())
-      return [...kept, emptyRow()]
-    })
+  function removeItem(id: string) {
+    setItems((current) => current.filter((i) => i.id !== id))
+    setViewing(null)
   }
 
   return (
@@ -205,80 +178,28 @@ export default function EventComposer({
             <span className="text-xs text-muted">time optional</span>
           </div>
 
-          {/* Place stays a name rather than a link: the journey preview routes
-              from the viewer's pin to a search string, which a pasted maps URL
-              cannot do. */}
-          <label
-            className={`flex items-center gap-2 transition-opacity ${
-              venue ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
-            }`}
-          >
-            <span aria-hidden className="w-5 shrink-0 text-center text-base leading-none">📍</span>
-            <input
-              value={venue}
-              onChange={(e) => setVenue(e.target.value)}
-              placeholder="place — e.g. Play Arena, Sarjapur"
-              aria-label="Place"
-              className={extraInput}
-            />
-          </label>
-
-          {/* One list for every kind of link. Paste and the kind is guessed; the
-              picker is there for when the guess is wrong. Rows dim until used,
-              and a blank one is always waiting at the end. */}
-          <div className="space-y-1.5 rounded-lg bg-paper/60 p-2">
-            <p className="px-0.5 text-xs text-muted">
-              optional links — paste any and we&apos;ll work out what it is. empty ones are simply
-              not saved.
-            </p>
-            {rows.map((row) => {
-              const meta = linkMeta(row.kind)
-              const used = Boolean(row.url.trim())
-              return (
-                <div
-                  key={row.id}
-                  className={`flex items-center gap-1.5 transition-opacity ${
-                    used ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
-                  }`}
-                >
-                  <span aria-hidden className="w-5 shrink-0 text-center text-base leading-none">
-                    {meta.emoji}
-                  </span>
-                  <input
-                    value={row.url}
-                    onChange={(e) => setUrl(row.id, e.target.value)}
-                    placeholder={used ? meta.long : 'paste a link — tickets, video, playlist, group…'}
-                    aria-label="Link"
-                    inputMode="url"
-                    className={extraInput}
-                  />
-                  {used ? (
-                    <>
-                      <select
-                        value={row.kind}
-                        onChange={(e) => setRowKind(row.id, e.target.value as LinkKind)}
-                        aria-label="What kind of link"
-                        className="shrink-0 rounded-lg border border-line bg-paper px-2 py-2 text-xs outline-none focus:border-accent"
-                      >
-                        {LINK_KINDS.map((k) => (
-                          <option key={k.kind} value={k.kind}>
-                            {k.long}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => dropRow(row.id)}
-                        aria-label="Remove this link"
-                        className="shrink-0 rounded-full px-2 py-1 text-xs text-muted hover:text-down"
-                      >
-                        ✕
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              )
-            })}
+          {/* One control, then the bubbles. Everything about an item is entered
+              in its own sheet over the top, so the composer itself stays short
+              however much gets attached. */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent-soft px-3.5 py-2 text-[13px] font-semibold text-accent"
+            >
+              <span aria-hidden className="text-[15px] leading-none">+</span>
+              add to this plan
+            </button>
+            {items.length === 0 ? (
+              <span className="text-xs text-muted">optional · up to {MAX_ITEMS}</span>
+            ) : (
+              <>
+                <ItemBubbles items={items} onOpen={setViewing} showCount={false} />
+                <span className="text-xs text-muted">
+                  {items.length} of {MAX_ITEMS}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2">
@@ -306,6 +227,49 @@ export default function EventComposer({
           Or write a plan from scratch
         </button>
       )}
+
+      {/* The sheets. Each one renders over everything through the shared Overlay,
+          so they are mounted here rather than inline in the form. */}
+      {menuOpen ? (
+        <ItemMenu
+          used={items.length}
+          onPick={(kind) => {
+            setMenuOpen(false)
+            setEntry(kind)
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
+      ) : null}
+
+      {entry === 'place' ? (
+        <PlaceEntry
+          fallbackCenter={mapCenter}
+          onAdd={(place) => addItem({ id: newItemId(), kind: 'place', ...place, by: meId })}
+          onClose={() => setEntry(null)}
+        />
+      ) : null}
+
+      {entry && entry !== 'place' ? (
+        <LinkEntry
+          kind={entry}
+          onAdd={(url) => addItem({ id: newItemId(), kind: entry, url, by: meId })}
+          onSwitchKind={(kind, url) => {
+            if (kind === 'place') setEntry('place')
+            else addItem({ id: newItemId(), kind, url, by: meId })
+          }}
+          onClose={() => setEntry(null)}
+        />
+      ) : null}
+
+      {viewing ? (
+        <ItemViewer
+          item={viewing}
+          myPin={myPin}
+          canRemove
+          onRemove={() => removeItem(viewing.id)}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
     </div>
   )
 }

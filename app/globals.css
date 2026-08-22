@@ -148,6 +148,44 @@ body {
   color: var(--color-muted) !important;
 }
 
+/* --------------------------------------------------- attached-item hues ---- */
+/* One stroke colour and one tint per kind of attached item. Two sets, because a
+   green that reads cleanly on #171412 is too light to be legible on white — same
+   hues, a step down in lightness for the light theme, and the tints go the other
+   way (16% on dark, 14% on white) to stay visible without shouting. */
+
+:root {
+  --k-place: #2f9349;  --k-place-bg: rgba(53, 168, 83, 0.14);
+  --k-ticket: #d9552f; --k-ticket-bg: rgba(224, 88, 56, 0.14);
+  --k-pay: #b8860b;    --k-pay-bg: rgba(203, 141, 16, 0.14);
+  --k-video: #dc2626;  --k-video-bg: rgba(224, 42, 42, 0.14);
+  --k-music: #8b30d9;  --k-music-bg: rgba(147, 51, 234, 0.13);
+  --k-photos: #2563eb; --k-photos-bg: rgba(37, 99, 235, 0.13);
+  --k-chat: #16a34a;   --k-chat-bg: rgba(22, 163, 74, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --k-place: #35a853;  --k-place-bg: rgba(53, 168, 83, 0.22);
+    --k-ticket: #ef6a4a; --k-ticket-bg: rgba(239, 106, 74, 0.22);
+    --k-pay: #f0b429;    --k-pay-bg: rgba(240, 180, 41, 0.22);
+    --k-video: #ff4444;  --k-video-bg: rgba(255, 68, 68, 0.22);
+    --k-music: #a855f7;  --k-music-bg: rgba(168, 85, 247, 0.22);
+    --k-photos: #4a90e2; --k-photos-bg: rgba(74, 144, 226, 0.22);
+    --k-chat: #25d366;   --k-chat-bg: rgba(37, 211, 102, 0.22);
+  }
+}
+
+:root[data-theme='dark'] {
+  --k-place: #35a853;  --k-place-bg: rgba(53, 168, 83, 0.22);
+  --k-ticket: #ef6a4a; --k-ticket-bg: rgba(239, 106, 74, 0.22);
+  --k-pay: #f0b429;    --k-pay-bg: rgba(240, 180, 41, 0.22);
+  --k-video: #ff4444;  --k-video-bg: rgba(255, 68, 68, 0.22);
+  --k-music: #a855f7;  --k-music-bg: rgba(168, 85, 247, 0.22);
+  --k-photos: #4a90e2; --k-photos-bg: rgba(74, 144, 226, 0.22);
+  --k-chat: #25d366;   --k-chat-bg: rgba(37, 211, 102, 0.22);
+}
+
 /* ---------------------------------------------------------- date inputs ---- */
 /* The native indicator is made invisible rather than removed. Chrome draws one
    and WebKit on iOS draws none at all, so relying on it meant the icon simply

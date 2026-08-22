@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase/browser'
 import { useRefetchOnFocus } from '@/lib/hooks'
 import { hasPin, isThisWeekend, prettyDate, relativeDay, todayISO } from '@/lib/geo'
 import type { EventRow, Ghoster, Rsvp } from '@/lib/types'
+import { parseItems } from '@/lib/items'
 
 export default function BoardPage() {
   const params = useParams<{ slug: string }>()
@@ -129,30 +130,37 @@ function Board({ slug }: { slug: string | null }) {
    * rollback (or a client still running the previous build) keeps working. The
    * first link of each kind wins, which is what those columns could hold anyway.
    */
-  function legacyMirror(links: NewEvent['links']) {
-    const first = (kind: string) => links.find((l) => l.kind === kind)?.url ?? null
+function legacyMirror(items: NewEvent['items']) {
+    const firstUrl = (kind: string) => items.find((i) => i.kind === kind)?.url ?? null
+    const place = items.find((i) => i.kind === 'place')
     return {
-      link: first('video') ?? first('music') ?? first('ticket') ?? links[0]?.url ?? null,
-      pay_link: first('pay'),
-      photos_link: first('photos'),
+      // Kept in step so a rollback, or a client on the previous build, still
+      // shows something rather than an empty plan.
+      venue: place?.label ?? null,
+      link: firstUrl('video') ?? firstUrl('music') ?? firstUrl('ticket') ?? null,
+      pay_link: firstUrl('pay'),
+      photos_link: firstUrl('photos'),
+      links: items.filter((i) => i.url).map((i) => ({ kind: i.kind, url: i.url })),
     }
   }
 
-  /** True when the failure is "this database has no links column yet". */
-  function missingLinksColumn(message: string): boolean {
-    return /links/i.test(message) && /(column|schema cache)/i.test(message)
+  /** True when the failure is "this database has no such column yet". */
+  function missingColumn(message: string, column: string): boolean {
+    return new RegExp(column, 'i').test(message) && /(column|schema cache)/i.test(message)
   }
 
   async function post(draft: NewEvent): Promise<string | null> {
     if (!community) return 'No community selected.'
     // Narrowed here so the closure below doesn't have to re-check it.
     const communityId = community.id
-    const { links, ...rest } = draft
-    const full = { ...rest, ...legacyMirror(links), links }
-    // Without migration 005 the insert would fail outright, so fall back to the
-    // legacy columns rather than losing the plan. The links still survive: they
-    // are re-derived from those columns on read.
-    const withoutLinks = { ...rest, ...legacyMirror(links) }
+    const { items, ...rest } = draft
+    const mirror = legacyMirror(items)
+    const full = { ...rest, ...mirror, items }
+    // Each fallback drops one column the database might not have yet, rather
+    // than failing the save. What survives is re-derived on read by
+    // itemsFromLegacy, so a plan is never lost — only some of its detail.
+    const withoutItems = { ...rest, ...mirror }
+    const withoutLinks = { ...rest, ...mirror, links: undefined }
 
     async function write(payload: Record<string, unknown>) {
       if (editing) {
@@ -169,7 +177,10 @@ function Board({ slug }: { slug: string | null }) {
     }
 
     let { error } = await write(full)
-    if (error && missingLinksColumn(error.message)) {
+    if (error && missingColumn(error.message, 'items')) {
+      ;({ error } = await write(withoutItems))
+    }
+    if (error && missingColumn(error.message, 'links')) {
       ;({ error } = await write(withoutLinks))
     }
     if (error) return error.message
@@ -222,6 +233,19 @@ function Board({ slug }: { slug: string | null }) {
     await load()
   }
 
+  /**
+   * Taking one item off a plan. Optimistic, then persisted — same write path as
+   * everything else, so the column fallback applies here too.
+   */
+  async function removeItem(eventId: string, itemId: string) {
+    const target = events.find((e) => e.id === eventId)
+    if (!target) return
+    const next = parseItems(target.items).filter((i) => i.id !== itemId)
+    setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, items: next } : e)))
+    const { error } = await supabase.from('events').update({ items: next }).eq('id', eventId)
+    if (error && !missingColumn(error.message, 'items')) await load()
+  }
+
   async function remove(eventId: string) {
     setEvents((prev) => prev.filter((e) => e.id !== eventId))
     await supabase.from('events').delete().eq('id', eventId)
@@ -272,7 +296,13 @@ function Board({ slug }: { slug: string | null }) {
         <span className="text-sm text-muted">what&apos;s the plan?</span>
       </div>
 
-      <EventComposer key={editing ? 'hidden' : 'composer'} onPost={post} />
+      <EventComposer
+        key={editing ? 'hidden' : 'composer'}
+        meId={userId}
+        mapCenter={[community.center_lat, community.center_lng]}
+        myPin={myPin}
+        onPost={post}
+      />
 
       {ghosters.length > 0 ? <GhosterBoard ghosters={ghosters} /> : null}
 
@@ -339,6 +369,9 @@ function Board({ slug }: { slug: string | null }) {
               <EventComposer
                 key={event.id}
                 initial={event}
+                meId={userId}
+                mapCenter={[community.center_lat, community.center_lng]}
+                myPin={myPin}
                 onPost={post}
                 onCancel={() => setEditing(null)}
               />
@@ -358,6 +391,7 @@ function Board({ slug }: { slug: string | null }) {
                 onEdit={() => setEditing(event.id)}
                 onCome={() => come(event.id)}
                 onGhostToggle={(u, g) => void ghostToggle(event.id, u, g)}
+                onRemoveItem={(itemId) => void removeItem(event.id, itemId)}
               />
               </div>
             )
