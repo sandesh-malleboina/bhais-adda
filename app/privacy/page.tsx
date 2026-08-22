@@ -53,8 +53,27 @@ export default function PrivacyPage() {
           <strong>Vercel</strong> hosts the website itself.
         </li>
         <li>
-          <strong>OpenStreetMap</strong> serves the map images. Your browser fetches them directly,
-          so OpenStreetMap sees your IP address, as it would for any website with a map.
+          <strong>CARTO</strong> serves the map images, drawn from{' '}
+          <strong>OpenStreetMap</strong> data. Your browser fetches the tiles directly, so CARTO
+          sees your IP address, as it would for any website with a map. Map data is ©{' '}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="underline"
+          >
+            OpenStreetMap
+          </a>{' '}
+          contributors and the tiles are ©{' '}
+          <a
+            href="https://carto.com/attributions"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="underline"
+          >
+            CARTO
+          </a>
+          .
         </li>
         <li>
           <strong>Nominatim</strong> (also OpenStreetMap) handles the optional address search box.

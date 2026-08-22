@@ -146,6 +146,12 @@ export default function MapCanvas({
       // Our own floating controls live top-left, so zoom moves out of the way.
       zoomControl: false,
       preferCanvas: false,
+      // The credit is off the map itself and lives in the footer and on
+      // /privacy instead. OpenStreetMap's licence and CARTO's terms both want
+      // attribution, not attribution in one specific pixel — so it has to stay
+      // somewhere a person can actually reach, which is why it is linked from
+      // every page rather than simply deleted.
+      attributionControl: false,
     })
     L.control.zoom({ position: 'bottomright' }).addTo(instance)
     tiles.current = L.tileLayer(TILES[resolveTheme()], TILE_OPTIONS).addTo(instance)

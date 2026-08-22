@@ -21,6 +21,14 @@ export const EVENT_KINDS: KindMeta[] = [
   { key: 'other', emoji: '📌', label: 'other', titleHint: '',         bodyHint: 'what’s the plan?' },
 ]
 
+/**
+ * The chips offered in the composer. 'other' is deliberately absent: it was a
+ * "no preset" escape hatch, and the write-a-plan-from-scratch box below the
+ * chips already is one. It stays in EVENT_KINDS so plans already saved against
+ * it still resolve.
+ */
+export const PICKABLE_KINDS: KindMeta[] = EVENT_KINDS.filter((k) => k.key !== 'other')
+
 export function kindOf(key: string): KindMeta {
   return EVENT_KINDS.find((k) => k.key === key) ?? EVENT_KINDS[EVENT_KINDS.length - 1]
 }

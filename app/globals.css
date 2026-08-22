@@ -16,6 +16,12 @@
 
 html, body { height: 100%; }
 
+/* Tells the browser to draw native widgets for this theme. Without it the date
+   and time pickers render their light-mode chrome on a dark field, which is why
+   their calendar and clock glyphs were invisible on a phone — dark on dark. It
+   also fixes scrollbars and the pickers' own popups for free. */
+:root { color-scheme: light; }
+
 body {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -142,6 +148,25 @@ body {
   color: var(--color-muted) !important;
 }
 
+/* ---------------------------------------------------------- date inputs ---- */
+/* WebKit hides the picker indicator behind a low opacity, which on a phone left
+   the field looking like a bare dropdown with no way in. */
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  cursor: pointer;
+  padding-left: 6px;
+}
+
+/* iOS in particular collapses these to their content width, which makes them
+   look unlike every other field on the form. */
+input[type='date'],
+input[type='time'] {
+  min-height: 2.5rem;
+  appearance: none;
+}
+
 /* ------------------------------------------------------------ motion ------- */
 /* One entrance animation used everywhere — cards, panels, sheets. Subtle on
    purpose: 160ms, small rise, no bounce. */
@@ -223,6 +248,7 @@ button:active { transform: scale(0.97); }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    color-scheme: dark;
     --color-paper: #171412;
     --color-surface: #211d19;
     --color-ink: #ece5de;
@@ -236,6 +262,7 @@ button:active { transform: scale(0.97); }
 }
 
 :root[data-theme='dark'] {
+  color-scheme: dark;
   --color-paper: #171412;
   --color-surface: #211d19;
   --color-ink: #ece5de;

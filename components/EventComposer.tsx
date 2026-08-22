@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { EVENT_KINDS, kindOf, type EventKind } from '@/lib/events'
+import { EVENT_KINDS, PICKABLE_KINDS, kindOf, type EventKind } from '@/lib/events'
 import { isSafeLink, todayISO } from '@/lib/geo'
 import type { EventRow } from '@/lib/types'
 
@@ -37,9 +37,6 @@ export default function EventComposer({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [date, setDate] = useState(initial?.starts_on ?? todayISO())
   const [time, setTime] = useState(initial?.starts_at?.slice(0, 5) ?? '')
-  const [extrasOpen, setExtrasOpen] = useState(
-    Boolean(initial?.venue || initial?.link || initial?.pay_link || initial?.photos_link)
-  )
   const [venue, setVenue] = useState(initial?.venue ?? '')
   const [link, setLink] = useState(initial?.link ?? '')
   const [payLink, setPayLink] = useState(initial?.pay_link ?? '')
@@ -67,7 +64,6 @@ export default function EventComposer({
     setLink('')
     setPayLink('')
     setPhotosLink('')
-    setExtrasOpen(false)
     setError(null)
     setOpen(false)
     onCancel?.()
@@ -108,11 +104,24 @@ export default function EventComposer({
   const extraInput =
     'w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent'
 
+  // The emoji lives beside each field rather than inside its placeholder, so it
+  // stays put once you start typing. Hints carry no emoji for the same reason.
+  const EXTRAS = [
+    { key: 'venue', emoji: '\u{1F4CD}', label: 'Place',
+      hint: 'place — e.g. Play Arena, Sarjapur', get: () => venue, set: setVenue },
+    { key: 'link', emoji: '\u{1F39F}\u{FE0F}', label: 'Link',
+      hint: 'any link — BookMyShow, turf, YouTube, Spotify…', get: () => link, set: setLink },
+    { key: 'pay', emoji: '\u{1F4B8}', label: 'Payment link',
+      hint: 'split / payment link (GPay, PhonePe)', get: () => payLink, set: setPayLink },
+    { key: 'photos', emoji: '\u{1F4F7}', label: 'Photos link',
+      hint: 'photos link (adding it later works too)', get: () => photosLink, set: setPhotosLink },
+  ]
+
   return (
     <div className="rounded-card border border-line bg-surface p-3">
       {!editing || open ? (
         <div className="flex flex-wrap gap-1.5">
-          {EVENT_KINDS.map((k) => (
+          {PICKABLE_KINDS.map((k) => (
             <button
               key={k.key}
               onClick={() => pickKind(k.key)}
@@ -147,7 +156,7 @@ export default function EventComposer({
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={meta.bodyHint}
+            placeholder="details…"
             rows={3}
             className={`${extraInput} resize-y`}
           />
@@ -167,26 +176,36 @@ export default function EventComposer({
             <span className="text-xs text-muted">time optional</span>
           </div>
 
-          <button
-            onClick={() => setExtrasOpen((v) => !v)}
-            className="text-sm text-accent hover:underline"
-          >
-            {extrasOpen ? '− details' : '+ details (place, tickets, split, photos)'}
-          </button>
-
-          {extrasOpen ? (
-            <div className="space-y-2 rounded-lg bg-paper/60 p-2">
-              <input value={venue} onChange={(e) => setVenue(e.target.value)}
-                placeholder="📍 Place — e.g. Play Arena, Sarjapur" className={extraInput} />
-              <input value={link} onChange={(e) => setLink(e.target.value)}
-                placeholder="🎟️ Any link — BookMyShow, turf, YouTube, Spotify…" className={extraInput} />
-              <input value={payLink} onChange={(e) => setPayLink(e.target.value)}
-                placeholder="💸 Split / payment link (GPay, PhonePe)" className={extraInput} />
-              <input value={photosLink} onChange={(e) => setPhotosLink(e.target.value)}
-                placeholder="📷 Photos link (add it after, works too)" className={extraInput} />
-              <p className="text-xs text-muted">all optional. skip what you don&apos;t care about.</p>
-            </div>
-          ) : null}
+          {/* No toggle any more: opening the composer opens these too. Each row
+              dims until it has something in it — present, but visibly not
+              required, so an empty one never looks like an unfinished field. */}
+          <div className="space-y-1.5 rounded-lg bg-paper/60 p-2">
+            <p className="px-0.5 text-xs text-muted">
+              all optional — empty ones are simply not saved.
+            </p>
+            {EXTRAS.map((extra) => {
+              const value = extra.get()
+              return (
+                <label
+                  key={extra.key}
+                  className={`flex items-center gap-2 transition-opacity ${
+                    value ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
+                  }`}
+                >
+                  <span aria-hidden className="w-5 shrink-0 text-center text-base leading-none">
+                    {extra.emoji}
+                  </span>
+                  <input
+                    value={value}
+                    onChange={(e) => extra.set(e.target.value)}
+                    placeholder={extra.hint}
+                    aria-label={extra.label}
+                    className={extraInput}
+                  />
+                </label>
+              )
+            })}
+          </div>
 
           <div className="flex items-center justify-end gap-2">
             <button onClick={reset} className="rounded-full px-3 py-2 text-sm text-muted hover:text-ink">

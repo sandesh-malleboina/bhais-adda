@@ -11,6 +11,7 @@
  */
 
 import InstallApp from './InstallApp'
+import MapCredit from './MapCredit'
 
 const REPO = 'https://github.com/sandesh-malleboina/bhais-adda'
 
@@ -222,11 +223,14 @@ export default function Landing({
             <div className="mt-1 text-[13px] text-muted">made by ~simham ❤️</div>
           </div>
           <span className="flex-1" />
-          <nav className="flex flex-wrap items-center gap-5 text-sm text-muted">
-            <a href={REPO} target="_blank" rel="noreferrer noopener" className="hover:text-ink">GitHub</a>
-            <a href="/privacy" className="hover:text-ink">Privacy</a>
-            <a href="/terms" className="hover:text-ink">Terms</a>
-          </nav>
+          <div className="flex flex-col gap-2 sm:items-end">
+            <nav className="flex flex-wrap items-center gap-5 text-sm text-muted">
+              <a href={REPO} target="_blank" rel="noreferrer noopener" className="hover:text-ink">GitHub</a>
+              <a href="/privacy" className="hover:text-ink">Privacy</a>
+              <a href="/terms" className="hover:text-ink">Terms</a>
+            </nav>
+            <MapCredit className="text-xs text-muted" />
+          </div>
         </div>
       </footer>
     </div>

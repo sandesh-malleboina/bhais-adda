@@ -54,6 +54,7 @@ export default function PinPicker({
       center: start,
       zoom: lat != null ? 15 : 11,
       zoomControl: false,
+      attributionControl: false,
     })
     L.control.zoom({ position: 'bottomright' }).addTo(instance)
     tiles.current = L.tileLayer(TILES[resolveTheme()], TILE_OPTIONS).addTo(instance)
