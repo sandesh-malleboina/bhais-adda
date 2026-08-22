@@ -1,3 +1,9 @@
+## Live URL
+
+**https://wheretoapp.vercel.app** — production, auto-deployed from `main`.
+
+---
+
 # Running your own where to ?
 
 Everything below is free-tier — no credit card anywhere. ~30 minutes.
@@ -20,7 +26,7 @@ Everything below is free-tier — no credit card anywhere. ~30 minutes.
 2. **Google Auth Platform → Branding**: app name, support email, developer
    contact email. For production mode also: home page URL, privacy policy URL
    (this app serves one at `/privacy`), and your domain under **Authorized
-   domains** — a `your-app.vercel.app` subdomain is accepted.
+   domains** — add `wheretoapp.vercel.app` (a `*.vercel.app` subdomain is accepted).
 3. **Audience** → Publish app. With only the `openid`, `email`, `profile`
    scopes (all this app ever asks for) there is no Google review and no user cap.
 4. **Clients → Create client** → Web application:
@@ -29,7 +35,7 @@ Everything below is free-tier — no credit card anywhere. ~30 minutes.
 5. Supabase → **Authentication → Providers → Google** → paste client ID + secret.
 6. Supabase → **Authentication → URL Configuration** → Site URL
    `http://localhost:3000`; Redirect URLs: `http://localhost:3000/**`,
-   `http://localhost:3001/**`, and `https://<your-app>.vercel.app/**`.
+   `http://localhost:3001/**`, and `https://wheretoapp.vercel.app/**`.
 
 ## 3 · Run locally
 
