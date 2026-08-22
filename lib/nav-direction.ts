@@ -1,17 +1,16 @@
 /**
- * Which way the next page should slide in.
+ * Which way the next page slides in.
  *
- * Two earlier attempts both lost the same race, in opposite directions:
+ * The decision is written onto <html> as a data attribute rather than held in a
+ * module variable. Three earlier attempts failed, and the last one most likely
+ * because the click listener and the template are separate client entry points:
+ * if the bundler does not hoist this module into a chunk they share, each gets
+ * its own copy of the variable and the value written by one is invisible to the
+ * other. The DOM is one object no matter how the code is split.
  *
- *  - deciding while the template rendered meant React rendering it twice made
- *    the second pass compare the new path against its own write;
- *  - deciding from an effect in the persistent layout meant `usePathname` there
- *    updated, and its effect committed, *before* the new route's template
- *    mounted — so the template again compared the new path against itself.
- *
- * Both collapsed every navigation to a fade. So the direction is no longer
- * derived from "what changed"; it is decided at the click, where the old path
- * and the destination are both known for certain and nothing has rendered yet.
+ * It is also decided at the click rather than derived from a path change, since
+ * both render-time and effect-time comparisons lose a race against the router —
+ * see the git history for the two flavours of that bug.
  */
 const ORDER: { match: (path: string) => boolean; rank: number }[] = [
   { match: (p) => p === '/', rank: 0 },
@@ -22,14 +21,12 @@ const ORDER: { match: (path: string) => boolean; rank: number }[] = [
 
 export type PageAnimation = 'page-from-right' | 'page-from-left' | 'page-fade'
 
+const ATTR = 'pageAnim'
+
 /** -1 for screens outside the ordered set: sign-in, join, the legal pages. */
 export function rankOf(path: string): number {
   return ORDER.find((o) => o.match(path))?.rank ?? -1
 }
-
-let pending: PageAnimation = 'page-fade'
-/** The path the template last rendered — the "from" side of a back/forward. */
-let renderedPath: string | null = null
 
 function between(fromPath: string, toPath: string): PageAnimation {
   const from = rankOf(fromPath)
@@ -38,21 +35,26 @@ function between(fromPath: string, toPath: string): PageAnimation {
   return to > from ? 'page-from-right' : 'page-from-left'
 }
 
-/** Called from the click, before anything navigates or renders. */
+/** From the click, before the router changes the URL or anything renders. */
 export function planNavigation(toPath: string): void {
-  pending = between(window.location.pathname, toPath)
+  document.documentElement.dataset[ATTR] = between(window.location.pathname, toPath)
 }
 
-/** Back/forward: the URL has already changed, so compare against what we drew. */
-export function planPopState(): void {
-  pending = renderedPath ? between(renderedPath, window.location.pathname) : 'page-fade'
+/** Back/forward: the URL has already moved, so compare with what we last drew. */
+export function planPopState(previousPath: string | null): void {
+  document.documentElement.dataset[ATTR] = previousPath
+    ? between(previousPath, window.location.pathname)
+    : 'page-fade'
 }
 
-/** Read once per render, by the template. */
-export function animationFor(path: string): PageAnimation {
-  const animation = path === renderedPath ? 'page-fade' : pending
-  renderedPath = path
-  // Consumed: a re-render of the same screen should not slide again.
-  pending = 'page-fade'
-  return animation
+/**
+ * Read once, by the template, and cleared so a re-render of the same screen
+ * does not slide again. Returns a fade during server rendering, which is also
+ * what the client's first render produces — so hydration matches.
+ */
+export function takeAnimation(): PageAnimation {
+  if (typeof document === 'undefined') return 'page-fade'
+  const value = document.documentElement.dataset[ATTR] as PageAnimation | undefined
+  if (value) delete document.documentElement.dataset[ATTR]
+  return value ?? 'page-fade'
 }
