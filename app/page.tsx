@@ -2,7 +2,6 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell, { useAdda } from '@/components/AppShell'
-import CommunitySwitcher from '@/components/CommunitySwitcher'
 import InviteModal from '@/components/InviteModal'
 import MemberCard from '@/components/MemberCard'
 import MemberList from '@/components/MemberList'
@@ -32,7 +31,7 @@ export default function MapPage() {
 }
 
 function MapView() {
-  const { userId, profile, communities, selected, selectSlug } = useAdda()
+  const { userId, profile, communities, selected } = useAdda()
   const myPin =
     profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
   const [members, setMembers] = useState<CommunityMember[]>([])
@@ -101,15 +100,8 @@ function MapView() {
           onSelect={setPicked}
         />
 
-        {/* Floating controls */}
+        {/* Floating controls — community lives in the header now. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] flex items-start gap-2 p-3">
-          <div className="pointer-events-auto rounded-full border border-line bg-surface/95 px-1 py-1 shadow-sm backdrop-blur">
-            <CommunitySwitcher
-              communities={communities}
-              value={selected.slug}
-              onChange={selectSlug}
-            />
-          </div>
           <div className="pointer-events-auto ml-auto flex gap-2">
             {selected.role === 'leader' ? (
               <button

@@ -12,6 +12,7 @@ import {
   useSession,
 } from '@/lib/hooks'
 import type { MyCommunity, Profile } from '@/lib/types'
+import CommunitySwitcher from './CommunitySwitcher'
 import { FullPage } from './Spinner'
 
 type Adda = {
@@ -127,7 +128,13 @@ export default function AppShell({
   return (
     <AddaContext.Provider value={ctx}>
       <div className="flex min-h-dvh flex-col">
-        <NavBar profile={profile} communities={communities} activeSlug={slug} isAdmin={isAdmin} />
+        <NavBar
+          profile={profile}
+          communities={communities}
+          activeSlug={slug}
+          isAdmin={isAdmin}
+          onSelectCommunity={selectSlug}
+        />
         <main className="flex-1 pb-14 sm:pb-0">
           {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
         </main>
@@ -142,11 +149,13 @@ function NavBar({
   communities,
   activeSlug,
   isAdmin,
+  onSelectCommunity,
 }: {
   profile: Profile | null
   communities: MyCommunity[]
   activeSlug: string | null
   isAdmin: boolean
+  onSelectCommunity: (slug: string) => void
 }) {
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
@@ -160,17 +169,29 @@ function NavBar({
 
   return (
     <header className="sticky top-0 z-[600] border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-5xl items-center gap-1 px-3">
-        <Link href="/" className="mr-2 flex items-center gap-1.5">
-          <span aria-hidden className="text-[22px] leading-none">🚲</span>
-          <span className="text-[15px] font-extrabold uppercase tracking-widest">Where to ?</span>
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
+        {/* Wordmark hides on phones so the community picker gets the room. */}
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="where to ?">
+          <span aria-hidden className="text-[28px] leading-none">🚲</span>
+          <span className="hidden text-base font-extrabold uppercase tracking-[0.18em] sm:inline">
+            Where to ?
+          </span>
         </Link>
-        <nav className="hidden flex-1 items-center gap-1 sm:flex">
+
+        <CommunitySwitcher
+          communities={communities}
+          value={activeSlug ?? ''}
+          onChange={onSelectCommunity}
+        />
+
+        <span className="flex-1" />
+
+        <nav className="hidden items-center gap-1 sm:flex">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
-              className={`rounded-full px-3 py-1.5 text-sm transition ${
+              className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
                 t.match(pathname)
                   ? 'bg-accent-soft font-medium text-accent'
                   : 'text-muted hover:bg-paper hover:text-ink'
@@ -180,7 +201,7 @@ function NavBar({
             </Link>
           ))}
         </nav>
-        <span className="flex-1 sm:hidden" />
+
         <Link
           href="/me"
           aria-label="Your profile"
