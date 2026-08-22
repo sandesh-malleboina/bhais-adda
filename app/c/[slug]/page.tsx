@@ -52,14 +52,38 @@ function Board({ slug }: { slug: string | null }) {
   const load = useCallback(async () => {
     if (!community) return
     setLoading(true)
+    // Read the table, not events_with_author. That view was created before
+    // migration 001 added venue/link/pay_link/photos_link/edited_at, and
+    // Postgres freezes `e.*` at creation time — so the view has never carried
+    // those columns. Every extras chip was therefore invisible, and opening a
+    // plan to edit it loaded them as undefined and wrote null straight back
+    // over whatever was there. Reading the table cannot go stale that way.
+    // (migrations/004 recreates the view too, for anyone still using it.)
     const { data: rows } = await supabase
-      .from('events_with_author')
+      .from('events')
       .select('*')
       .eq('community_id', community.id)
       .order('starts_on', { ascending: false })
       .limit(300)
 
-    const list = (rows as EventRow[]) ?? []
+    const bare = (rows as Omit<EventRow, 'author_name' | 'author_avatar'>[]) ?? []
+
+    // The author's name and photo used to come from the view's join. events
+    // .author_id references auth.users rather than profiles, so there is no
+    // foreign key for Supabase to embed across — hence a second lookup.
+    const authorIds = [...new Set(bare.map((e) => e.author_id))]
+    const authors = authorIds.length
+      ? ((
+          await supabase.from('profiles').select('id, display_name, avatar_url').in('id', authorIds)
+        ).data ?? [])
+      : []
+    const byId = new Map(authors.map((a) => [a.id, a]))
+
+    const list: EventRow[] = bare.map((e) => ({
+      ...e,
+      author_name: byId.get(e.author_id)?.display_name ?? null,
+      author_avatar: byId.get(e.author_id)?.avatar_url ?? null,
+    }))
     setEvents(list)
 
     if (list.length > 0) {

@@ -345,20 +345,29 @@ button:active { transform: scale(0.97); }
 }
 
 /* ------------------------------------------------------ page transitions ---- */
-/* Driven by app/template.tsx. `backwards` and no forwards fill on purpose: the
-   from-state applies before the first frame, and the element reverts to having
-   no transform at all afterwards. A lingering translateX(0) would count as a
-   transform and become the containing block for the position:fixed roster
-   sheet, moving it. */
+/* Driven by app/template.tsx. A real slide across the full width, not a nudge:
+   an 18px shift was invisible in practice, especially when the incoming screen
+   shows a skeleton for the first frames.
+
+   `backwards` fill and no forwards fill on purpose. A lingering translateX(0)
+   would still count as a transform and become the containing block for the
+   position:fixed roster sheet, moving it off-screen.
+
+   The page wrapper is clipped rather than the body, so nothing can produce a
+   horizontal scrollbar mid-animation. */
+
+.page-shell {
+  overflow-x: clip;
+}
 
 @keyframes page-from-right {
-  from { opacity: 0; transform: translate3d(18px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.4; transform: translate3d(100%, 0, 0); }
+  to   { opacity: 1;   transform: translate3d(0, 0, 0); }
 }
 
 @keyframes page-from-left {
-  from { opacity: 0; transform: translate3d(-18px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.4; transform: translate3d(-100%, 0, 0); }
+  to   { opacity: 1;   transform: translate3d(0, 0, 0); }
 }
 
 @keyframes page-fade {
@@ -366,8 +375,8 @@ button:active { transform: scale(0.97); }
   to   { opacity: 1; }
 }
 
-.page-from-right { animation: page-from-right 240ms cubic-bezier(0.22, 0.8, 0.28, 1) backwards; }
-.page-from-left  { animation: page-from-left  240ms cubic-bezier(0.22, 0.8, 0.28, 1) backwards; }
+.page-from-right { animation: page-from-right 320ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+.page-from-left  { animation: page-from-left  320ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
 .page-fade       { animation: page-fade       180ms ease-out backwards; }
 
 @media (prefers-reduced-motion: reduce) {

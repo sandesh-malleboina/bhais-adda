@@ -43,5 +43,5 @@ export default function Template({ children }: { children: React.ReactNode }) {
     return rank > from ? 'page-from-right' : 'page-from-left'
   }, [pathname])
 
-  return <div className={animation}>{children}</div>
+  return <div className={`page-shell ${animation}`}>{children}</div>
 }

@@ -32,6 +32,17 @@ function escapeHtml(value: string): string {
  * so it all goes through escapeHtml — a display name is a perfectly good place
  * to hide a <script> tag otherwise.
  */
+/**
+ * Communities whose pins have already performed their entrance, for the life of
+ * the tab. This deliberately lives outside the component: it used to be a ref,
+ * which is reset every time MapCanvas remounts — and it remounts more often
+ * than you would think, notably for a super admin, whose community list is
+ * rebuilt from two queries so `selected` arrives as a fresh object. Each
+ * remount restarted the cascade, and a restart part-way through reads as pins
+ * appearing all at once.
+ */
+const alreadyDropped = new Set<string>()
+
 function pinHtml(
   member: CommunityMember,
   isMe: boolean,
@@ -78,8 +89,6 @@ export default function MapCanvas({
   const layer = useRef<L.LayerGroup | null>(null)
   const markers = useRef(new Map<string, L.Marker>())
   const fittedFor = useRef<string | null>(null)
-  // Pins drop in once per community, not on every silent roster refresh.
-  const droppedFor = useRef<string | null>(null)
   // frame() is called both from the marker effect and from the resize observer,
   // so the current pin set has to be reachable from outside React's closure.
   const pinnedRef = useRef<{ lat: number; lng: number }[]>([])
@@ -201,8 +210,8 @@ export default function MapCanvas({
 
     const pinned = members.filter(hasPin)
     const offsets = fanOutOffsets(pinned)
-    const dropThem = droppedFor.current !== fitKey && pinned.length > 0
-    if (dropThem) droppedFor.current = fitKey
+    const dropThem = !alreadyDropped.has(fitKey) && pinned.length > 0
+    if (dropThem) alreadyDropped.add(fitKey)
     // Keep the whole cascade inside roughly 900ms: generous gaps for a small
     // group, tighter ones for a crowd, never so tight it stops reading as a
     // cascade.
