@@ -24,6 +24,14 @@ export function siteUrl(): string {
 export async function signInWithGoogle(next: string = '/') {
   return supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: {
+      redirectTo: `${siteUrl()}/auth/callback?next=${encodeURIComponent(next)}`,
+      // Without this Google silently reuses whichever account the browser
+      // happens to be signed into. Anyone with a work and a personal account
+      // then lands in the wrong one with no hint that a choice existed — and
+      // since the account is the identity here, that quietly puts them in the
+      // wrong adda, or in none. Always ask.
+      queryParams: { prompt: 'select_account' },
+    },
   })
 }
