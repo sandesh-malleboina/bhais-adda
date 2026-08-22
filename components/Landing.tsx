@@ -10,6 +10,8 @@
  * whole page — illustration included — follows the theme button.
  */
 
+import InstallApp from './InstallApp'
+
 const REPO = 'https://github.com/sandesh-malleboina/bhais-adda'
 
 const PRESETS = [
@@ -61,7 +63,12 @@ export default function Landing({
           <span className="text-base font-extrabold uppercase leading-none tracking-[0.18em]">
             Where to ?
           </span>
-          <span className="flex-1" />
+          <nav className="hidden flex-1 items-center gap-7 pl-4 text-sm text-muted sm:flex">
+            <a href="#the-door" className="hover:text-ink">the door</a>
+            <a href="#the-board" className="hover:text-ink">the board</a>
+            <a href="/privacy" className="hover:text-ink">privacy</a>
+          </nav>
+          <span className="flex-1 sm:hidden" />
           <a
             href={REPO}
             target="_blank"
@@ -115,16 +122,19 @@ export default function Landing({
 
           {error ? <p className="text-xs text-down">{error}</p> : null}
 
-          <p className="text-[13px] text-muted">
-            Signing in is not joining — you still need an invite link. There’s no sign-up here.
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <InstallApp />
+            <p className="text-[13px] text-muted">
+              Signing in is not joining — you still need an invite link. There’s no sign-up here.
+            </p>
+          </div>
         </div>
 
         <MapArt />
       </section>
 
       {/* the door */}
-      <section className="border-y border-line bg-surface">
+      <section id="the-door" className="scroll-mt-4 border-y border-line bg-surface">
         <div className="mx-auto max-w-5xl px-5 py-16">
           <div className="max-w-xl">
             <h2 className="text-[32px] font-semibold tracking-tight">There’s no sign-up.</h2>
@@ -146,7 +156,7 @@ export default function Landing({
       </section>
 
       {/* the board */}
-      <section className="mx-auto max-w-5xl px-5 py-16">
+      <section id="the-board" className="mx-auto max-w-5xl scroll-mt-4 px-5 py-16">
         <div className="max-w-xl">
           <h2 className="text-[32px] font-semibold tracking-tight">Post a plan. Vote. Show up.</h2>
           <p className="mt-3 leading-relaxed text-muted">
@@ -250,7 +260,7 @@ function MapArt() {
       </svg>
 
       <Pin left="12%" top="60%" initial="T" badge="🎸" />
-      <Pin left="78%" top="66%" initial="S" badge="🏍️" me />
+      <Pin left="70%" top="55%" initial="S" badge="🏍️" me />
       <Pin left="14%" top="22%" initial="K" badge="✈️" away />
       <Pin left="47%" top="72%" initial="A" badge="🥾" />
 
@@ -277,6 +287,13 @@ function MapArt() {
           </span>
           <span className="rounded-full border border-line px-3 py-2 text-sm text-muted">copy pin</span>
         </div>
+      </div>
+
+      {/* The real map's +/- control, drawn in. Sits well above the attribution
+          strip so the two never touch, same as on the live map. */}
+      <div className="absolute bottom-8 right-3 flex w-[30px] flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
+        <span className="grid h-7 place-items-center border-b border-line text-base leading-none">+</span>
+        <span className="grid h-7 place-items-center text-base leading-none">−</span>
       </div>
 
       <div className="absolute bottom-0 right-0 rounded-tl-md bg-surface/80 px-1.5 py-0.5 text-[10px] text-muted">

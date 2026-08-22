@@ -1,7 +1,16 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import RegisterSW from '@/components/RegisterSW'
+
+/**
+ * Relative og:image URLs are resolved against this. Without it Next falls back
+ * to http://localhost:3000, so every link shared from production would point a
+ * preview crawler at the developer's laptop.
+ */
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://wheretoapp.vercel.app'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: "where to ?",
   description: 'A private map of where the bhais stay, and what we are planning next.',
   robots: { index: false, follow: false },
@@ -13,6 +22,21 @@ export const metadata: Metadata = {
   },
   icons: {
     apple: '/icons/apple-touch-icon.png',
+  },
+  // The card people see when the link is pasted into WhatsApp, Slack or a DM.
+  // robots stays noindex above — this is for shared links, not search engines.
+  openGraph: {
+    type: 'website',
+    title: 'where to ?',
+    siteName: 'where to ?',
+    description: 'A private map of where your friends stay, and a board for what is next.',
+    images: [{ url: '/social-preview.png', width: 1280, height: 640, alt: 'where to ?' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'where to ?',
+    description: 'A private map of where your friends stay, and a board for what is next.',
+    images: ['/social-preview.png'],
   },
 }
 
@@ -43,7 +67,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <RegisterSW />
+        {children}
+      </body>
     </html>
   )
 }

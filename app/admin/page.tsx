@@ -136,7 +136,6 @@ function CreateCommunity({
   const [slug, setSlug] = useState('')
   const [lat, setLat] = useState<number | null>(12.9716)
   const [lng, setLng] = useState<number | null>(77.5946)
-  const [zoom, setZoom] = useState(11)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
@@ -154,7 +153,10 @@ function CreateCommunity({
       slug: finalSlug,
       center_lat: lat ?? 12.9716,
       center_lng: lng ?? 77.5946,
-      default_zoom: zoom,
+      // No default_zoom: the column's own default is city-level, and the map
+      // auto-frames to whatever pins exist anyway (see frame() in MapCanvas),
+      // so a hand-picked number only ever applied to a community with nobody
+      // in it yet — one screenful, for a few seconds, once.
       created_by: userId,
     })
     setBusy(false)
@@ -193,7 +195,10 @@ function CreateCommunity({
           className="w-40 rounded-lg border border-line bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-accent"
         />
       </div>
-      <p className="text-xs text-muted">Drop the pin where the map should open.</p>
+      <p className="text-xs text-muted">
+        Drop the pin where the map should open. It zooms itself to fit everyone once people
+        join, so there is nothing else to set.
+      </p>
       <PinPicker
         lat={lat}
         lng={lng}
@@ -203,18 +208,6 @@ function CreateCommunity({
           setLng(b)
         }}
       />
-      <label className="flex items-center gap-3 text-sm">
-        <span className="text-muted">Opening zoom</span>
-        <input
-          type="range"
-          min={8}
-          max={15}
-          value={zoom}
-          onChange={(e) => setZoom(Number(e.target.value))}
-          className="flex-1"
-        />
-        <span className="w-6 text-right font-mono text-xs">{zoom}</span>
-      </label>
       {error ? <p className="text-xs text-down">{error}</p> : null}
       {done ? <p className="text-xs text-up">{done}</p> : null}
       <button

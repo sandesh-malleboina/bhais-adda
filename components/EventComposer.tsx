@@ -128,6 +128,13 @@ export default function EventComposer({
         </div>
       ) : null}
 
+      {/* The line from the board design: says the whole cost of posting up front. */}
+      {!open ? (
+        <p className="mt-2 text-xs text-muted">
+          tap a chip, name it, drop a date. that&apos;s the whole thing.
+        </p>
+      ) : null}
+
       {open ? (
         <div className="mt-3 space-y-2">
           <input
