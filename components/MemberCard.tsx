@@ -144,7 +144,7 @@ export default function MemberCard({
         <div className="mt-2 text-right text-xs">
           {kickArmed ? (
             <span className="inline-flex items-center gap-2">
-              <span className="text-muted">kick them from the adda?</span>
+              <span className="text-muted">kick them from the community?</span>
               <button onClick={onKick} className="font-medium text-down">kick</button>
               <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">nvm</button>
             </span>

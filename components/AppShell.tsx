@@ -107,7 +107,7 @@ export default function AppShell({
   if (!isConfigured) return <SetupNotice />
   if (dataError) return <LoadFailed message={dataError} />
   if (loading || !user) return <FullPage label="one sec…" />
-  if (profileLoading || commLoading) return <SlowLoad label="loading the adda…" />
+  if (profileLoading || commLoading) return <SlowLoad label="loading your communities…" />
   if (!profile && !allowNoProfile) return <SlowLoad label="setting you up…" />
 
   const ctx: Adda = {
@@ -399,7 +399,7 @@ function LoadFailed({ message }: { message: string }) {
   return (
     <div className="mx-auto grid max-w-md gap-3 px-6 py-24 text-center">
       <div className="text-4xl">😕</div>
-      <h1 className="font-semibold">the adda won&apos;t load</h1>
+      <h1 className="font-semibold">that won&apos;t load</h1>
       <p className="text-sm text-muted">The database said:</p>
       <pre className="overflow-x-auto rounded-card border border-line bg-surface p-3 text-left text-xs">
         {message}

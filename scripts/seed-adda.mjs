@@ -56,7 +56,28 @@ if (!community) {
   console.log(`= community "${community.name}" (${slug}) already existed`)
 }
 
-await db.from('memberships').upsert({ community_id: community.id, user_id: leader.id, role: 'leader' })
+// One-leader-per-community is a unique partial index now, so promoting someone
+// while a different person still holds the role is rejected outright. Demote the
+// incumbent first, in that order, and check the error — an ignored failure here
+// silently leaves the wrong person in charge, which is exactly what happened.
+const { error: demoteErr } = await db
+  .from('memberships')
+  .update({ role: 'member' })
+  .eq('community_id', community.id)
+  .eq('role', 'leader')
+  .neq('user_id', leader.id)
+if (demoteErr) {
+  console.error('Could not step down the current leader:', demoteErr.message)
+  process.exit(1)
+}
+
+const { error: promoteErr } = await db
+  .from('memberships')
+  .upsert({ community_id: community.id, user_id: leader.id, role: 'leader' })
+if (promoteErr) {
+  console.error(`Could not make ${leaderEmail} leader:`, promoteErr.message)
+  process.exit(1)
+}
 console.log(`= ${leaderEmail} is leader`)
 
 // Give the leader a profile so their own pin renders.
@@ -146,34 +167,71 @@ const day = (delta) => {
 }
 
 const PLANS = [
-  { kind: 'trek',  title: 'Skandagiri sunrise trek', on: day(1),   at: '04:30',
+  { kind: 'trek', title: 'Skandagiri sunrise trek', on: day(1), at: '04:30',
     body: 'Leaving Silk Board at 2 AM. Two cars. Maggi at the top, obviously.',
-    venue: 'Skandagiri', ups: 8, downs: 1, coming: 5, ghosts: 0 },
-  { kind: 'food',  title: 'ramen at Naru', on: day(5), at: '20:30',
+    venue: 'Skandagiri', ups: 8, downs: 1, coming: 5, ghosts: 0,
+    // A real venue string makes the journey iframe resolvable.
+    pay: 'https://upi-example.test/pay?pa=demo@upi&am=450',
+    photos: null, link: null },
+
+  { kind: 'movie', title: 'late show, Rex', on: day(3), at: '22:45',
+    body: 'Trailer below. The point is the parking-lot chai after.',
+    venue: 'Rex Theatre, Brigade Road', ups: 4, downs: 2, coming: 3, ghosts: 0,
+    // Recognised by youtubeId() so the card renders an inline player.
+    link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    pay: null, photos: null },
+
+  { kind: 'food', title: 'ramen at Naru', on: day(5), at: '20:30',
     body: 'Booked for eight. Say yes only if you are actually coming.',
-    venue: 'Naru Noodle Bar, Bengaluru', ups: 6, downs: 0, coming: 4, ghosts: 0 },
+    venue: 'Naru Noodle Bar, Bengaluru', ups: 6, downs: 0, coming: 4, ghosts: 0,
+    pay: 'https://upi-example.test/pay?pa=demo@upi&am=900',
+    link: null, photos: null },
+
+  { kind: 'home', title: 'at my place, records and biryani', on: day(8), at: '19:00',
+    body: 'Bring something to eat. Playlist is open, add to it.',
+    venue: null, ups: 5, downs: 0, coming: 5, ghosts: 0,
+    // Recognised by spotifyEmbed() so the card embeds the playlist.
+    link: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
+    pay: null, photos: null },
+
   { kind: 'sport', title: 'turf at 10, Play Arena', on: day(12), at: '22:00',
     body: 'Need 2 more or we are playing 5-a-side with 4.',
-    venue: 'Play Arena, Sarjapur', ups: 11, downs: 0, coming: 8, ghosts: 0 },
-  { kind: 'movie', title: 'late show, Rex', on: day(3), at: '22:45',
-    body: 'Whatever is playing. The point is the parking lot chai after.',
-    venue: 'Rex Theatre, Brigade Road', ups: 4, downs: 2, coming: 3, ghosts: 0 },
-  { kind: 'trip',  title: 'Gokarna, three days', on: day(24), at: null,
+    venue: 'Play Arena, Sarjapur Road, Bengaluru', ups: 11, downs: 0, coming: 8, ghosts: 0,
+    pay: 'https://upi-example.test/pay?pa=demo@upi&am=250',
+    link: null, photos: null },
+
+  { kind: 'fest', title: 'Echoes of Earth', on: day(19), at: '16:00',
+    body: 'Passes are live. Lineup video on the site.',
+    venue: 'Embassy International Riding School, Bengaluru', ups: 9, downs: 1, coming: 6, ghosts: 0,
+    // Not YouTube or Spotify, so this renders as a plain "tickets" chip.
+    link: 'https://www.echoesofearth.in/',
+    pay: null, photos: null },
+
+  { kind: 'trip', title: 'Gokarna, three days', on: day(24), at: null,
     body: 'Sleeper bus Friday night, back Monday morning. Rough split 4.5k each.',
-    venue: 'Gokarna', ups: 9, downs: 1, coming: 6, ghosts: 0 },
-  { kind: 'home',  title: 'at my place, board games', on: day(8), at: '19:00',
-    body: 'Bring something to eat. I have Catan and too many chairs.',
-    venue: null, ups: 5, downs: 0, coming: 5, ghosts: 0 },
-  // past — these are what fills "the lore", including the ghost list
-  { kind: 'fest',  title: 'Echoes of Earth', on: day(-9), at: '16:00',
+    venue: 'Gokarna', ups: 9, downs: 1, coming: 6, ghosts: 0,
+    pay: 'https://upi-example.test/pay?pa=demo@upi&am=4500',
+    link: null, photos: null },
+
+  // Past — these fill "the lore", including the ghost list and photo albums.
+  { kind: 'fest', title: 'Magnetic Fields, Alsisar', on: day(-9), at: '16:00',
     body: 'Day two was better. Someone still owes me for the cab.',
-    venue: 'Embassy International Riding School', ups: 12, downs: 1, coming: 7, ghosts: 2 },
-  { kind: 'food',  title: 'biryani run, Nagarjuna', on: day(-16), at: '13:30',
+    venue: 'Alsisar Mahal, Rajasthan', ups: 12, downs: 1, coming: 7, ghosts: 2,
+    photos: 'https://photos.app.goo.gl/example-album-1',
+    link: 'https://open.spotify.com/album/1ATL5GLyefJaxhQzSPVrLX',
+    pay: null },
+
+  { kind: 'food', title: 'biryani run, Nagarjuna', on: day(-16), at: '13:30',
     body: 'Twelve people, one table. It worked somehow.',
-    venue: 'Nagarjuna, Residency Road', ups: 7, downs: 0, coming: 6, ghosts: 1 },
+    venue: 'Nagarjuna, Residency Road, Bengaluru', ups: 7, downs: 0, coming: 6, ghosts: 1,
+    photos: 'https://photos.app.goo.gl/example-album-2',
+    link: null, pay: null },
+
   { kind: 'train', title: 'Chennai for the weekend', on: day(-30), at: '06:00',
     body: 'Shatabdi both ways. Beach, filter coffee, back Sunday night.',
-    venue: 'KSR Bengaluru City Junction', ups: 6, downs: 2, coming: 4, ghosts: 0 },
+    venue: 'KSR Bengaluru City Junction', ups: 6, downs: 2, coming: 4, ghosts: 0,
+    link: 'https://www.youtube.com/watch?v=ZbZSe6N_BXs',
+    photos: null, pay: null },
 ]
 
 // Start clean so re-running does not stack duplicate plans.
@@ -195,6 +253,9 @@ for (const plan of PLANS) {
       ups: plan.ups,
       downs: plan.downs,
       venue: plan.venue,
+      link: plan.link ?? null,
+      pay_link: plan.pay ?? null,
+      photos_link: plan.photos ?? null,
     })
     .select('id')
     .single()

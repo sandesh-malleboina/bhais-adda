@@ -189,7 +189,7 @@ function Board({ slug }: { slug: string | null }) {
     return (
       <div className="mx-auto max-w-md px-6 py-20 text-center">
         <div className="text-5xl">🤔</div>
-        <h1 className="mt-4 text-lg font-semibold">You&apos;re not in that adda</h1>
+        <h1 className="mt-4 text-lg font-semibold">You&apos;re not in that community</h1>
         <p className="mt-2 text-sm text-muted">
           Either the link is wrong or nobody has invited you to it.
         </p>

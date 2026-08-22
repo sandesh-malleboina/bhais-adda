@@ -113,7 +113,7 @@ function MeView() {
 
   async function leave(communityId: string, confirmed = false) {
     setError(null)
-    // Sole member + leader: leaving deletes the whole adda — say so before doing it.
+    // Sole member + leader: leaving deletes the whole community — say so before doing it.
     if (!confirmed) {
       const mine = communities.find((c) => c.id === communityId)
       if (mine?.role === 'leader') {
@@ -137,7 +137,7 @@ function MeView() {
       return
     }
     if (data?.reason === 'transfer_first') {
-      // Leader with members: they must hand the adda to someone on the way out.
+      // Leader with members: they must hand the community to someone on the way out.
       const { data: rows } = await supabase
         .from('community_members')
         .select('*')
@@ -310,7 +310,7 @@ function MeView() {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium">Your addas</h2>
+        <h2 className="text-sm font-medium">Your communities</h2>
         {communities.length === 0 ? (
           <p className="rounded-card border border-line bg-surface p-4 text-sm text-muted">
             You&apos;re not in any community yet. Someone has to send you an invite link.
@@ -396,7 +396,7 @@ function DeleteButton({ onConfirm }: { onConfirm: () => Promise<void> }) {
   }
   return (
     <span className="flex items-center gap-2 text-sm">
-      <span className="text-muted">Removes your pin and leaves every adda.</span>
+      <span className="text-muted">Removes your pin and leaves every community.</span>
       <button onClick={() => void onConfirm()} className="font-medium text-down">
         Delete
       </button>

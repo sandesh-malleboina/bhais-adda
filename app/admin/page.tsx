@@ -259,9 +259,12 @@ function ManageCommunity({
     setLoading(false)
   }, [community.id])
 
+  // Load on mount, not on expand: the collapsed row reports who leads this
+  // community, so waiting for a click made it claim "no leader" every time
+  // until you opened it.
   useEffect(() => {
-    if (open) void load()
-  }, [open, load])
+    void load()
+  }, [load])
 
   async function makeLeader(userId: string) {
     setError(null)
@@ -300,7 +303,12 @@ function ManageCommunity({
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between">
         <span className="font-medium">{community.name}</span>
         <span className="text-xs text-muted">
-          {leader ? `led by ${leader.display_name}` : 'no leader'} {open ? '· hide' : '· manage'}
+          {loading && members.length === 0
+            ? '…'
+            : leader
+              ? `led by ${leader.display_name}`
+              : 'no leader yet'}{' '}
+          {open ? '· hide' : '· manage'}
         </span>
       </button>
 
@@ -314,6 +322,11 @@ function ManageCommunity({
                 {member.display_name}
                 {member.user_id === meId ? <span className="text-muted"> (you)</span> : null}
               </span>
+              {member.is_super ? (
+                <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-white">
+                  super lead
+                </span>
+              ) : null}
               {member.role === 'leader' ? (
                 <>
                   <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
@@ -352,7 +365,7 @@ function ManageCommunity({
           ) : null}
           {error ? <p className="text-xs text-down">{error}</p> : null}
           <p className="pt-1 text-xs text-muted">
-            One leader per adda — &ldquo;Make leader&rdquo; automatically steps the current one down.
+            One leader per community — &ldquo;Make leader&rdquo; automatically steps the current one down.
           </p>
         </div>
       ) : null}
