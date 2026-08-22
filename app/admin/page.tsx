@@ -285,17 +285,6 @@ function ManageCommunity({
     await load()
   }
 
-  async function stepDown(userId: string) {
-    setError(null)
-    const { error: err } = await supabase
-      .from('memberships')
-      .update({ role: 'member' })
-      .eq('community_id', community.id)
-      .eq('user_id', userId)
-    if (err) setError(err.message)
-    await load()
-  }
-
   const leader = members.find((m) => m.role === 'leader')
 
   return (
@@ -328,20 +317,9 @@ function ManageCommunity({
                 </span>
               ) : null}
               {member.role === 'leader' ? (
-                <>
-                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
-                    leader
-                  </span>
-                  {/* Only a super admin may leave a community with no leader. */}
-                  {isAdmin ? (
-                    <button
-                      onClick={() => void stepDown(member.user_id)}
-                      className="rounded-full px-2 py-1 text-xs text-muted hover:text-down"
-                    >
-                      Step down
-                    </button>
-                  ) : null}
-                </>
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                  leader
+                </span>
               ) : (
                 <>
                   <button
@@ -365,7 +343,8 @@ function ManageCommunity({
           ) : null}
           {error ? <p className="text-xs text-down">{error}</p> : null}
           <p className="pt-1 text-xs text-muted">
-            One leader per community — &ldquo;Make leader&rdquo; automatically steps the current one down.
+            One leader per community, always. &ldquo;Make leader&rdquo; hands over in a single step —
+            there is deliberately no way to leave a community with nobody in charge.
           </p>
         </div>
       ) : null}

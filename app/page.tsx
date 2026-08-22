@@ -2,6 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell, { useAdda } from '@/components/AppShell'
+import CommunitySettings from '@/components/CommunitySettings'
 import InviteModal from '@/components/InviteModal'
 import MemberCard from '@/components/MemberCard'
 import MemberList from '@/components/MemberList'
@@ -31,7 +32,7 @@ export default function MapPage() {
 }
 
 function MapView() {
-  const { userId, profile, communities, selected, isAdmin } = useAdda()
+  const { userId, profile, communities, selected, isAdmin, reloadCommunities } = useAdda()
   const myPin =
     profile && hasPin(profile) ? { lat: profile.lat as number, lng: profile.lng as number } : null
   const [members, setMembers] = useState<CommunityMember[]>([])
@@ -40,6 +41,7 @@ function MapView() {
   const [focus, setFocus] = useState<{ userId: string; nonce: number } | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!selected) return
@@ -108,12 +110,28 @@ function MapView() {
             splitting them keeps both clear of Leaflet's own bottom-right +/-. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-[500] flex items-start justify-between gap-2 p-3">
           {canLead ? (
-            <button
-              onClick={() => setInviteOpen(true)}
-              className="pointer-events-auto rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm"
-            >
-              + pull someone in
-            </button>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                onClick={() => setInviteOpen(true)}
+                className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-sm"
+              >
+                + pull someone in
+              </button>
+              {/* A leader can edit their community but /admin is super-lead
+                  only, so this is their way in. */}
+              <button
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Community settings"
+                title="Community settings"
+                className="grid size-8 place-items-center rounded-full border border-line bg-surface/95 shadow-sm backdrop-blur"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                  <circle cx="12" cy="12" r="3.2" />
+                  <path d="M12 3.6v2M12 18.4v2M4.6 12h2M17.4 12h2M6.7 6.7l1.4 1.4M15.9 15.9l1.4 1.4M17.3 6.7l-1.4 1.4M8.1 15.9l-1.4 1.4" />
+                </svg>
+              </button>
+            </div>
           ) : (
             <span />
           )}
@@ -136,9 +154,13 @@ function MapView() {
               // A leader cannot remove a fellow leader; a super admin can
               // remove anyone but themselves. That is what "super lead
               // controls" means in practice.
+              // Nobody removes the sitting leader, super lead included: that
+              // would leave the community with nobody in charge. Hand over
+              // first from /admin, then remove.
               canKick={
                 picked.user_id !== userId &&
-                (isAdmin || (selected.role === 'leader' && picked.role !== 'leader'))
+                picked.role !== 'leader' &&
+                (isAdmin || selected.role === 'leader')
               }
               communityCreatedAt={selected.created_at}
               viewerIsAdmin={isAdmin}
@@ -196,6 +218,14 @@ function MapView() {
 
       {inviteOpen ? (
         <InviteModal community={selected} meId={userId} onClose={() => setInviteOpen(false)} />
+      ) : null}
+
+      {settingsOpen ? (
+        <CommunitySettings
+          community={selected}
+          onSaved={reloadCommunities}
+          onClose={() => setSettingsOpen(false)}
+        />
       ) : null}
     </div>
   )

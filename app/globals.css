@@ -234,9 +234,13 @@ button:active { transform: scale(0.97); }
 }
 
 /* Leaflet's own controls default to z-index 1000, which floats the +/- buttons
-   over member cards, dropdowns and card borders. Our overlays live at 500+,
-   so controls go beneath them. */
-.leaflet-top, .leaflet-bottom { z-index: 400; }
+   and the attribution over the sticky header, member cards and dropdowns —
+   they look like they have escaped the map entirely.
+   !important is required, not stylistic: leaflet.css is imported inside the map
+   components, so it loads after this file and its `z-index: 1000` wins on equal
+   specificity. Without it this rule silently does nothing. Our own overlays sit
+   at 500+ and the header at 600, so 400 puts controls under all of them. */
+.leaflet-top, .leaflet-bottom { z-index: 400 !important; }
 
 /* On a touchscreen the +/- buttons are redundant with pinch and double-tap,
    and redundant is where they cause real damage: the main map's member card
