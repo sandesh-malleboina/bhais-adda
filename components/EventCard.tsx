@@ -4,6 +4,14 @@ import { kindOf } from '@/lib/events'
 import { burstAt } from '@/lib/confetti'
 import QrCanvas from './QrCanvas'
 import {
+  detectKind,
+  isUsableLink,
+  linkMeta,
+  linksFromLegacy,
+  parseLinks,
+  type EventLink,
+} from '@/lib/links'
+import {
   downloadIcs,
   icsFor,
   isSafeLink,
@@ -64,11 +72,27 @@ export default function EventCard({
   const time = prettyTime(event.starts_at)
   const score = event.ups - event.downs
   const iAmComing = rsvps.some((r) => r.user_id === meId)
-  // Works whether the link went in the link box or straight into the text.
-  const mediaUrl = pickMediaUrl(event.link, event.description)
+  // The links list, or the legacy columns for anything saved before migration
+  // 005. A media link pasted straight into the description still counts, which
+  // is how most people actually share a trailer.
+  const stored = parseLinks(event.links)
+  const links = stored.length ? stored : linksFromLegacy(event)
+  const pastedMedia = pickMediaUrl(null, event.description)
+  const allLinks: EventLink[] =
+    pastedMedia && !links.some((l) => l.url === pastedMedia)
+      ? [...links, { kind: detectKind(pastedMedia), url: pastedMedia }]
+      : links
+
+  const embedded = allLinks.find((l) => l.kind === 'video' || l.kind === 'music') ?? null
+  const mediaUrl = embedded?.url ?? null
+  const payLink = allLinks.find((l) => l.kind === 'pay')?.url ?? null
   const ytId = mediaUrl ? youtubeId(mediaUrl) : null
   const spotify = !ytId && mediaUrl ? spotifyEmbed(mediaUrl) : null
-  const ticketLink = event.link && event.link !== mediaUrl && isSafeLink(event.link) ? event.link : null
+  // Everything that is not the one embedded player and not the pay link is a
+  // plain chip that navigates away.
+  const plainLinks = allLinks.filter(
+    (l) => l.url !== mediaUrl && l.kind !== 'pay' && isUsableLink(l.url, l.kind)
+  )
   const isAuthor = event.author_id === meId
   const ghosts = rsvps.filter((r) => r.ghosted)
 
@@ -151,7 +175,7 @@ export default function EventCard({
           ) : null}
 
           {/* Extras — each chip exists only when the author filled it in. */}
-          {(event.venue || ytId || spotify || ticketLink || event.pay_link || event.photos_link) ? (
+          {event.venue || ytId || spotify || plainLinks.length > 0 || payLink ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {event.venue ? (
                 <button
@@ -174,12 +198,7 @@ export default function EventCard({
                   {ytId ? '▶️ video' : '🎵 music'} {panel === 'video' ? '▴' : '▾'}
                 </button>
               ) : null}
-              {ticketLink ? (
-                <a href={ticketLink} target="_blank" rel="noreferrer noopener" className={chip}>
-                  🎟️ tickets
-                </a>
-              ) : null}
-              {event.pay_link && isSafeLink(event.pay_link, true) ? (
+              {payLink ? (
                 <button
                   onClick={() => toggle('pay')}
                   aria-expanded={panel === 'pay'}
@@ -188,11 +207,23 @@ export default function EventCard({
                   💸 settle up {panel === 'pay' ? '▴' : '▾'}
                 </button>
               ) : null}
-              {event.photos_link && isSafeLink(event.photos_link) ? (
-                <a href={event.photos_link} target="_blank" rel="noreferrer noopener" className={chip}>
-                  📷 photos
-                </a>
-              ) : null}
+              {plainLinks.map((l) => {
+                const meta = linkMeta(l.kind)
+                return (
+                  <a
+                    key={l.url}
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className={`${chip} max-w-full`}
+                    title={meta.long}
+                  >
+                    <span className="truncate">
+                      {meta.emoji} {meta.label}
+                    </span>
+                  </a>
+                )
+              })}
             </div>
           ) : null}
 
@@ -222,12 +253,12 @@ export default function EventCard({
             </div>
           ) : null}
 
-          {panel === 'pay' && event.pay_link ? (
+          {panel === 'pay' && payLink ? (
             <div className="animate-rise mt-2 flex flex-col items-center gap-2 rounded-lg border border-line bg-surface p-3">
-              <QrCanvas value={event.pay_link} />
+              <QrCanvas value={payLink} />
               <p className="text-xs text-muted">scan to pay, or</p>
               <a
-                href={event.pay_link}
+                href={payLink}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white"

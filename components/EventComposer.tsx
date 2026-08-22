@@ -2,7 +2,17 @@
 import { useState } from 'react'
 import { EVENT_KINDS, PICKABLE_KINDS, kindOf, type EventKind } from '@/lib/events'
 import DateTimeField from './DateTimeField'
-import { isSafeLink, todayISO } from '@/lib/geo'
+import { todayISO } from '@/lib/geo'
+import {
+  LINK_KINDS,
+  detectKind,
+  isUsableLink,
+  linkMeta,
+  linksFromLegacy,
+  parseLinks,
+  type EventLink,
+  type LinkKind,
+} from '@/lib/links'
 import type { EventRow } from '@/lib/types'
 
 export type NewEvent = {
@@ -12,15 +22,20 @@ export type NewEvent = {
   starts_on: string
   starts_at: string | null
   venue: string | null
-  link: string | null
-  pay_link: string | null
-  photos_link: string | null
+  links: EventLink[]
+}
+
+/** A row being edited: an empty url is a row not yet filled in, not a deletion. */
+type Draft = { id: number; kind: LinkKind; url: string; auto: boolean }
+
+let nextRowId = 1
+function emptyRow(): Draft {
+  return { id: nextRowId++, kind: 'other', url: '', auto: true }
 }
 
 /**
  * Composer for new plans, and (via `initial`) the editor for existing ones.
- * The four extras stay behind a "+ details" toggle so the fast path is still
- * chip → title → post.
+ * The fast path is still chip → title → post; links are a list you can ignore.
  */
 export default function EventComposer({
   initial,
@@ -39,9 +54,17 @@ export default function EventComposer({
   const [date, setDate] = useState(initial?.starts_on ?? todayISO())
   const [time, setTime] = useState(initial?.starts_at?.slice(0, 5) ?? '')
   const [venue, setVenue] = useState(initial?.venue ?? '')
-  const [link, setLink] = useState(initial?.link ?? '')
-  const [payLink, setPayLink] = useState(initial?.pay_link ?? '')
-  const [photosLink, setPhotosLink] = useState(initial?.photos_link ?? '')
+  // Rows in the links list. Existing plans come from `links`, or from the legacy
+  // columns for anything saved before migration 005.
+  const [rows, setRows] = useState<Draft[]>(() => {
+    const existing = initial
+      ? parseLinks(initial.links).length
+        ? parseLinks(initial.links)
+        : linksFromLegacy(initial)
+      : []
+    const asRows = existing.map((l) => ({ id: nextRowId++, kind: l.kind, url: l.url, auto: false }))
+    return asRows.length ? [...asRows, emptyRow()] : [emptyRow()]
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -62,9 +85,7 @@ export default function EventComposer({
     setDate(todayISO())
     setTime('')
     setVenue('')
-    setLink('')
-    setPayLink('')
-    setPhotosLink('')
+    setRows([emptyRow()])
     setError(null)
     setOpen(false)
     onCancel?.()
@@ -75,13 +96,17 @@ export default function EventComposer({
       setError('Give it a title.')
       return
     }
-    for (const [value, allowUpi, label] of [
-      [link, false, 'booking link'],
-      [payLink, true, 'payment link'],
-      [photosLink, false, 'photos link'],
-    ] as const) {
-      if (value.trim() && !isSafeLink(value, allowUpi)) {
-        setError(`That ${label} doesn't look like a link (${allowUpi ? 'https:// or upi://' : 'https://'}).`)
+    // Empty rows are simply not saved; a filled-in one that is not a link is a
+    // mistake worth stopping for, and we can say which one.
+    const filled = rows.filter((r) => r.url.trim())
+    for (const row of filled) {
+      if (!isUsableLink(row.url, row.kind)) {
+        const meta = linkMeta(row.kind)
+        setError(
+          `That ${meta.long} doesn't look like a link (${
+            row.kind === 'pay' ? 'https:// or upi://' : 'https://'
+          }).`
+        )
         return
       }
     }
@@ -93,9 +118,7 @@ export default function EventComposer({
       starts_on: date,
       starts_at: time || null,
       venue: venue.trim() || null,
-      link: link.trim() || null,
-      pay_link: payLink.trim() || null,
-      photos_link: photosLink.trim() || null,
+      links: filled.map((r) => ({ kind: r.kind, url: r.url.trim() })),
     })
     setBusy(false)
     if (failure) setError(failure)
@@ -105,18 +128,33 @@ export default function EventComposer({
   const extraInput =
     'w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent'
 
-  // The emoji lives beside each field rather than inside its placeholder, so it
-  // stays put once you start typing. Hints carry no emoji for the same reason.
-  const EXTRAS = [
-    { key: 'venue', emoji: '\u{1F4CD}', label: 'Place',
-      hint: 'place — e.g. Play Arena, Sarjapur', get: () => venue, set: setVenue },
-    { key: 'link', emoji: '\u{1F39F}\u{FE0F}', label: 'Link',
-      hint: 'any link — BookMyShow, turf, YouTube, Spotify…', get: () => link, set: setLink },
-    { key: 'pay', emoji: '\u{1F4B8}', label: 'Payment link',
-      hint: 'split / payment link (GPay, PhonePe)', get: () => payLink, set: setPayLink },
-    { key: 'photos', emoji: '\u{1F4F7}', label: 'Photos link',
-      hint: 'photos link (adding it later works too)', get: () => photosLink, set: setPhotosLink },
-  ]
+  /**
+   * Typing a URL re-guesses the kind, but only while the guess has never been
+   * overridden — otherwise correcting the kind and then fixing a typo in the URL
+   * would silently undo the correction.
+   */
+  function setUrl(id: number, url: string) {
+    setRows((current) => {
+      const next = current.map((r) =>
+        r.id === id ? { ...r, url, kind: r.auto ? detectKind(url) : r.kind } : r
+      )
+      // Always keep exactly one trailing blank, so the list grows as it is used
+      // and never asks to be "added to" first.
+      const filled = next.filter((r) => r.url.trim())
+      return [...filled, emptyRow()]
+    })
+  }
+
+  function setRowKind(id: number, kind: LinkKind) {
+    setRows((current) => current.map((r) => (r.id === id ? { ...r, kind, auto: false } : r)))
+  }
+
+  function dropRow(id: number) {
+    setRows((current) => {
+      const kept = current.filter((r) => r.id !== id && r.url.trim())
+      return [...kept, emptyRow()]
+    })
+  }
 
   return (
     <div className="rounded-card border border-line bg-surface p-3">
@@ -167,33 +205,78 @@ export default function EventComposer({
             <span className="text-xs text-muted">time optional</span>
           </div>
 
-          {/* No toggle any more: opening the composer opens these too. Each row
-              dims until it has something in it — present, but visibly not
-              required, so an empty one never looks like an unfinished field. */}
+          {/* Place stays a name rather than a link: the journey preview routes
+              from the viewer's pin to a search string, which a pasted maps URL
+              cannot do. */}
+          <label
+            className={`flex items-center gap-2 transition-opacity ${
+              venue ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
+            }`}
+          >
+            <span aria-hidden className="w-5 shrink-0 text-center text-base leading-none">📍</span>
+            <input
+              value={venue}
+              onChange={(e) => setVenue(e.target.value)}
+              placeholder="place — e.g. Play Arena, Sarjapur"
+              aria-label="Place"
+              className={extraInput}
+            />
+          </label>
+
+          {/* One list for every kind of link. Paste and the kind is guessed; the
+              picker is there for when the guess is wrong. Rows dim until used,
+              and a blank one is always waiting at the end. */}
           <div className="space-y-1.5 rounded-lg bg-paper/60 p-2">
             <p className="px-0.5 text-xs text-muted">
-              all optional — empty ones are simply not saved.
+              optional links — paste any and we&apos;ll work out what it is. empty ones are simply
+              not saved.
             </p>
-            {EXTRAS.map((extra) => {
-              const value = extra.get()
+            {rows.map((row) => {
+              const meta = linkMeta(row.kind)
+              const used = Boolean(row.url.trim())
               return (
-                <label
-                  key={extra.key}
-                  className={`flex items-center gap-2 transition-opacity ${
-                    value ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
+                <div
+                  key={row.id}
+                  className={`flex items-center gap-1.5 transition-opacity ${
+                    used ? 'opacity-100' : 'opacity-60 focus-within:opacity-100'
                   }`}
                 >
                   <span aria-hidden className="w-5 shrink-0 text-center text-base leading-none">
-                    {extra.emoji}
+                    {meta.emoji}
                   </span>
                   <input
-                    value={value}
-                    onChange={(e) => extra.set(e.target.value)}
-                    placeholder={extra.hint}
-                    aria-label={extra.label}
+                    value={row.url}
+                    onChange={(e) => setUrl(row.id, e.target.value)}
+                    placeholder={used ? meta.long : 'paste a link — tickets, video, playlist, group…'}
+                    aria-label="Link"
+                    inputMode="url"
                     className={extraInput}
                   />
-                </label>
+                  {used ? (
+                    <>
+                      <select
+                        value={row.kind}
+                        onChange={(e) => setRowKind(row.id, e.target.value as LinkKind)}
+                        aria-label="What kind of link"
+                        className="shrink-0 rounded-lg border border-line bg-paper px-2 py-2 text-xs outline-none focus:border-accent"
+                      >
+                        {LINK_KINDS.map((k) => (
+                          <option key={k.kind} value={k.kind}>
+                            {k.long}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => dropRow(row.id)}
+                        aria-label="Remove this link"
+                        className="shrink-0 rounded-full px-2 py-1 text-xs text-muted hover:text-down"
+                      >
+                        ✕
+                      </button>
+                    </>
+                  ) : null}
+                </div>
               )
             })}
           </div>

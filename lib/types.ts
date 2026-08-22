@@ -1,3 +1,5 @@
+import type { EventLink } from './links'
+
 export type Role = 'leader' | 'member'
 
 export type Profile = {
@@ -68,6 +70,13 @@ export type EventRow = {
   ups: number
   downs: number
   venue: string | null
+  /** One list, any number of kinds — see lib/links.ts. */
+  links: EventLink[]
+  /**
+   * Legacy single-purpose columns. Still read as a fallback for rows written
+   * before migration 005, and still written alongside `links` so a rollback
+   * loses nothing. Not the source of truth.
+   */
   link: string | null
   pay_link: string | null
   photos_link: string | null

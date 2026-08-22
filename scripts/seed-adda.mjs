@@ -21,6 +21,17 @@ const leaderEmail = emailArg.toLowerCase()
 const slug = slugArg
 const name = nameArg || slug
 
+/** Mirrors detectKind() in lib/links.ts, for the handful of hosts seeded here. */
+function detectKind(url) {
+  const host = (() => { try { return new URL(url).hostname.toLowerCase() } catch { return '' } })()
+  if (/^upi:\/\//i.test(url)) return 'pay'
+  if (/youtube\.com$|youtu\.be$/.test(host)) return 'video'
+  if (/spotify\.com$/.test(host)) return 'music'
+  if (/whatsapp\.com$/.test(host)) return 'chat'
+  if (/drive\.google\.com$|photos\.app\.goo\.gl$/.test(host)) return 'photos'
+  return 'other'
+}
+
 const db = admin()
 
 // ---------------------------------------------------------------- the leader
@@ -198,6 +209,7 @@ const PLANS = [
     body: 'Need 2 more or we are playing 5-a-side with 4.',
     venue: 'Play Arena, Sarjapur Road, Bengaluru', ups: 11, downs: 0, coming: 8, ghosts: 0,
     pay: 'https://upi-example.test/pay?pa=demo@upi&am=250',
+    chat: 'https://chat.whatsapp.com/ExampleGroupInvite',
     link: null, photos: null },
 
   { kind: 'fest', title: 'Echoes of Earth', on: day(19), at: '16:00',
@@ -211,6 +223,7 @@ const PLANS = [
     body: 'Sleeper bus Friday night, back Monday morning. Rough split 4.5k each.',
     venue: 'Gokarna', ups: 9, downs: 1, coming: 6, ghosts: 0,
     pay: 'https://upi-example.test/pay?pa=demo@upi&am=4500',
+    chat: 'https://chat.whatsapp.com/ExampleTripGroup',
     link: null, photos: null },
 
   // Past — these fill "the lore", including the ghost list and photo albums.
@@ -253,6 +266,14 @@ for (const plan of PLANS) {
       ups: plan.ups,
       downs: plan.downs,
       venue: plan.venue,
+      // Both shapes: `links` is the source of truth, the three legacy columns
+      // are the fallback for a client running before migration 005.
+      links: [
+        ...(plan.link ? [{ kind: detectKind(plan.link), url: plan.link }] : []),
+        ...(plan.pay ? [{ kind: 'pay', url: plan.pay }] : []),
+        ...(plan.photos ? [{ kind: 'photos', url: plan.photos }] : []),
+        ...(plan.chat ? [{ kind: 'chat', url: plan.chat }] : []),
+      ],
       link: plan.link ?? null,
       pay_link: plan.pay ?? null,
       photos_link: plan.photos ?? null,

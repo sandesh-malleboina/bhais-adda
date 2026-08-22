@@ -124,23 +124,56 @@ function Board({ slug }: { slug: string | null }) {
 
   useRefetchOnFocus(load)
 
+  /**
+   * The legacy single-purpose columns are written alongside `links`, so a
+   * rollback (or a client still running the previous build) keeps working. The
+   * first link of each kind wins, which is what those columns could hold anyway.
+   */
+  function legacyMirror(links: NewEvent['links']) {
+    const first = (kind: string) => links.find((l) => l.kind === kind)?.url ?? null
+    return {
+      link: first('video') ?? first('music') ?? first('ticket') ?? links[0]?.url ?? null,
+      pay_link: first('pay'),
+      photos_link: first('photos'),
+    }
+  }
+
+  /** True when the failure is "this database has no links column yet". */
+  function missingLinksColumn(message: string): boolean {
+    return /links/i.test(message) && /(column|schema cache)/i.test(message)
+  }
+
   async function post(draft: NewEvent): Promise<string | null> {
     if (!community) return 'No community selected.'
-    if (editing) {
-      const { error } = await supabase
-        .from('events')
-        .update({ ...draft, edited_at: new Date().toISOString() })
-        .eq('id', editing)
-      if (error) return error.message
-      setEditing(null)
-    } else {
-      const { error } = await supabase.from('events').insert({
-        community_id: community.id,
+    // Narrowed here so the closure below doesn't have to re-check it.
+    const communityId = community.id
+    const { links, ...rest } = draft
+    const full = { ...rest, ...legacyMirror(links), links }
+    // Without migration 005 the insert would fail outright, so fall back to the
+    // legacy columns rather than losing the plan. The links still survive: they
+    // are re-derived from those columns on read.
+    const withoutLinks = { ...rest, ...legacyMirror(links) }
+
+    async function write(payload: Record<string, unknown>) {
+      if (editing) {
+        return supabase
+          .from('events')
+          .update({ ...payload, edited_at: new Date().toISOString() })
+          .eq('id', editing)
+      }
+      return supabase.from('events').insert({
+        community_id: communityId,
         author_id: userId,
-        ...draft,
+        ...payload,
       })
-      if (error) return error.message
     }
+
+    let { error } = await write(full)
+    if (error && missingLinksColumn(error.message)) {
+      ;({ error } = await write(withoutLinks))
+    }
+    if (error) return error.message
+    if (editing) setEditing(null)
     await load()
     return null
   }
