@@ -133,7 +133,7 @@ export default function EventComposer({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Title"
+            placeholder="what's the plan?"
             autoFocus={!editing}
             className={extraInput}
           />
@@ -177,25 +177,25 @@ export default function EventComposer({
                 placeholder="💸 Split / payment link (GPay, PhonePe)" className={extraInput} />
               <input value={photosLink} onChange={(e) => setPhotosLink(e.target.value)}
                 placeholder="📷 Photos link (add it after, works too)" className={extraInput} />
-              <p className="text-xs text-muted">All optional. Empty ones show nothing.</p>
+              <p className="text-xs text-muted">all optional. skip what you don&apos;t care about.</p>
             </div>
           ) : null}
 
           <div className="flex items-center justify-end gap-2">
             <button onClick={reset} className="rounded-full px-3 py-2 text-sm text-muted hover:text-ink">
-              Cancel
+              nvm
             </button>
             <button
               onClick={submit}
               disabled={busy}
               className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              {busy ? 'Saving…' : editing ? 'Save changes' : 'Post'}
+              {busy ? 'saving…' : editing ? 'save changes' : 'post it'}
             </button>
           </div>
           {error ? <p className="text-xs text-down">{error}</p> : null}
           {!editing ? (
-            <p className="text-xs text-muted">Text and links only — nothing to moderate.</p>
+            <p className="text-xs text-muted">text and links only — nothing to moderate.</p>
           ) : null}
         </div>
       ) : (

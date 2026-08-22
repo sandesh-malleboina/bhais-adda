@@ -14,6 +14,7 @@ import {
 import type { MyCommunity, Profile } from '@/lib/types'
 import CommunitySwitcher from './CommunitySwitcher'
 import { FullPage } from './Spinner'
+import ThemeToggle from './ThemeToggle'
 
 type Adda = {
   userId: string
@@ -104,9 +105,9 @@ export default function AppShell({
 
   if (!isConfigured) return <SetupNotice />
   if (dataError) return <LoadFailed message={dataError} />
-  if (loading || !user) return <FullPage label="Checking your sign-in…" />
-  if (profileLoading || commLoading) return <SlowLoad label="Loading your adda…" />
-  if (!profile && !allowNoProfile) return <SlowLoad label="Taking you to your profile…" />
+  if (loading || !user) return <FullPage label="one sec…" />
+  if (profileLoading || commLoading) return <SlowLoad label="loading the adda…" />
+  if (!profile && !allowNoProfile) return <SlowLoad label="setting you up…" />
 
   const ctx: Adda = {
     userId: user.id,
@@ -160,11 +161,11 @@ function NavBar({
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
   const tabs: { href: string; label: string; match: (p: string) => boolean }[] = [
-    { href: '/', label: 'Map', match: (p: string) => p === '/' },
+    { href: '/', label: 'map', match: (p: string) => p === '/' },
     ...(boardSlug
-      ? [{ href: `/c/${boardSlug}`, label: 'Plans', match: (p: string) => p.startsWith('/c/') }]
+      ? [{ href: `/c/${boardSlug}`, label: 'scenes', match: (p: string) => p.startsWith('/c/') }]
       : []),
-    ...(isAdmin ? [{ href: '/admin', label: 'Admin', match: (p: string) => p === '/admin' }] : []),
+    ...(isAdmin ? [{ href: '/admin', label: 'admin', match: (p: string) => p === '/admin' }] : []),
   ]
 
   return (
@@ -172,8 +173,13 @@ function NavBar({
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
         {/* Wordmark hides on phones so the community picker gets the room. */}
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="where to ?">
-          <span aria-hidden className="text-[28px] leading-none">🚲</span>
-          <span className="hidden text-base font-extrabold uppercase tracking-[0.18em] sm:inline">
+          {/* Centring flex items centres their boxes, not their glyphs: uppercase
+              text has no descenders, so its ink sits above its box centre while the
+              bike fills its own. Measured at 2.69px out at these sizes; 0.09em keeps
+              the correction proportional if the bike ever changes size again.
+              Calibrated against Apple Color Emoji, which is what we design on. */}
+          <span aria-hidden className="block -translate-y-[0.09em] text-[28px] leading-none">🚲</span>
+          <span className="hidden text-base font-extrabold uppercase leading-none tracking-[0.18em] sm:inline">
             Where to ?
           </span>
         </Link>
@@ -202,6 +208,8 @@ function NavBar({
           ))}
         </nav>
 
+        <ThemeToggle />
+
         <Link
           href="/me"
           aria-label="Your profile"
@@ -228,12 +236,12 @@ function BottomNav({
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
   const items: { href: string; label: string; icon: string; active: boolean }[] = [
-    { href: '/', label: 'Map', icon: '🗺️', active: pathname === '/' },
+    { href: '/', label: 'map', icon: '🗺️', active: pathname === '/' },
     ...(boardSlug
-      ? [{ href: `/c/${boardSlug}`, label: 'Plans', icon: '📋', active: pathname.startsWith('/c/') }]
+      ? [{ href: `/c/${boardSlug}`, label: 'scenes', icon: '📋', active: pathname.startsWith('/c/') }]
       : []),
     ...(isAdmin
-      ? [{ href: '/admin', label: 'Admin', icon: '🔑', active: pathname === '/admin' }]
+      ? [{ href: '/admin', label: 'admin', icon: '🔑', active: pathname === '/admin' }]
       : []),
   ]
 
@@ -297,7 +305,9 @@ function NoInviteYet({ email }: { email: string }) {
   return (
     <div className="mx-auto grid max-w-md gap-4 px-6 py-20 text-center">
       <div className="text-5xl">🚪</div>
-      <h1 className="text-xl font-semibold">You&apos;re signed in, but nobody has invited you yet</h1>
+      <h1 className="text-xl font-semibold">
+        you&apos;re signed in, but no one&apos;s pulled you in yet
+      </h1>
       <p className="text-sm text-muted">
         where to ? has no sign-up. A community leader has to send you a personal invite link, and
         opening that link is the only way in. Ask whoever told you about this for their link.
@@ -311,7 +321,7 @@ function NoInviteYet({ email }: { email: string }) {
             window.location.href = '/signin'
           }}
         >
-          Sign out
+          sign out
         </button>
       </p>
     </div>
@@ -358,7 +368,7 @@ function SlowLoad({ label }: { label: string }) {
   return (
     <div className="mx-auto grid max-w-sm gap-3 px-6 py-24 text-center">
       <div className="text-4xl">🐌</div>
-      <h1 className="font-semibold">This is taking longer than it should</h1>
+      <h1 className="font-semibold">this is taking forever ngl</h1>
       <p className="text-sm text-muted">
         Still stuck on “{label}”. Usually a reload fixes it. If it keeps happening, your Supabase
         project may be paused — open its dashboard and resume it.
@@ -368,7 +378,7 @@ function SlowLoad({ label }: { label: string }) {
           onClick={() => window.location.reload()}
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
         >
-          Reload
+          reload
         </button>
         <button
           onClick={async () => {
@@ -377,7 +387,7 @@ function SlowLoad({ label }: { label: string }) {
           }}
           className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper"
         >
-          Sign out
+          sign out
         </button>
       </div>
     </div>
@@ -388,7 +398,7 @@ function LoadFailed({ message }: { message: string }) {
   return (
     <div className="mx-auto grid max-w-md gap-3 px-6 py-24 text-center">
       <div className="text-4xl">😕</div>
-      <h1 className="font-semibold">Couldn&apos;t load your adda</h1>
+      <h1 className="font-semibold">the adda won&apos;t load</h1>
       <p className="text-sm text-muted">The database said:</p>
       <pre className="overflow-x-auto rounded-card border border-line bg-surface p-3 text-left text-xs">
         {message}
@@ -398,7 +408,7 @@ function LoadFailed({ message }: { message: string }) {
           onClick={() => window.location.reload()}
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
         >
-          Try again
+          try again
         </button>
         <button
           onClick={async () => {
@@ -407,7 +417,7 @@ function LoadFailed({ message }: { message: string }) {
           }}
           className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper"
         >
-          Sign out
+          sign out
         </button>
       </div>
     </div>

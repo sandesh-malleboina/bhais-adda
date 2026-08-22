@@ -87,10 +87,18 @@ body {
 
 .leaflet-popup-close-button { display: none; }
 
-/* Nominatim attribution requirement, kept unobtrusive. */
+/* Nominatim attribution requirement, kept unobtrusive. Both of these read the
+   tokens, so they follow the theme in either direction with no dark-mode twin. */
 .leaflet-control-attribution {
   font-size: 10px;
-  background: rgb(255 255 255 / 0.8);
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  color: var(--color-muted);
+}
+
+.leaflet-bar a {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-line);
 }
 
 /* ------------------------------------------------------------ motion ------- */
@@ -145,10 +153,21 @@ button:active { transform: scale(0.97); }
 }
 
 /* ---------------------------------------------------------- dark mode ------ */
-/* Follows the phone. Same warm identity, lights off. */
+/* Follows the phone until the theme button says otherwise. Same warm identity,
+   lights off.
+
+   The token list appears twice on purpose: CSS cannot alias a selector, and the
+   two entry points differ. The media query is the default; [data-theme] is an
+   explicit choice that has to beat the phone in both directions — hence
+   :not([data-theme='light']) on the media block, without which choosing light on
+   a dark phone would still hand you dark tokens.
+
+   Tiles are no longer inverted here. CARTO serves a real dark basemap, so the old
+   filter: invert(1) hue-rotate(180deg) trick is gone and the tile URL is swapped
+   in MapCanvas instead. */
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --color-paper: #171412;
     --color-surface: #211d19;
     --color-ink: #ece5de;
@@ -159,24 +178,18 @@ button:active { transform: scale(0.97); }
     --color-up: #57c979;
     --color-down: #e5645c;
   }
+}
 
-  /* The free-tile trick: OSM only serves light tiles, so invert and re-rotate
-     the hue. Roads stay roads, water stays blue-ish, and the map goes dark
-     without a second tile provider. */
-  .leaflet-tile {
-    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6);
-  }
-
-  .leaflet-control-attribution {
-    background: rgb(23 20 18 / 0.8);
-    color: var(--color-muted);
-  }
-
-  .leaflet-bar a {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    border-color: var(--color-line);
-  }
+:root[data-theme='dark'] {
+  --color-paper: #171412;
+  --color-surface: #211d19;
+  --color-ink: #ece5de;
+  --color-muted: #a1978d;
+  --color-line: #342d27;
+  --color-accent: #ec7f33;
+  --color-accent-soft: #3a2312;
+  --color-up: #57c979;
+  --color-down: #e5645c;
 }
 
 /* Leaflet's own controls default to z-index 1000, which floats the +/- buttons

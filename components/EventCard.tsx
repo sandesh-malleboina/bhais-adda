@@ -158,17 +158,17 @@ export default function EventCard({
               ) : null}
               {ticketLink ? (
                 <a href={ticketLink} target="_blank" rel="noreferrer noopener" className={chip}>
-                  🎟️ Tickets
+                  🎟️ tickets
                 </a>
               ) : null}
               {event.pay_link && isSafeLink(event.pay_link, true) ? (
                 <button onClick={() => setPayOpen((v) => !v)} className={chip}>
-                  💸 Settle up {payOpen ? '▴' : '▾'}
+                  💸 settle up {payOpen ? '▴' : '▾'}
                 </button>
               ) : null}
               {event.photos_link && isSafeLink(event.photos_link) ? (
                 <a href={event.photos_link} target="_blank" rel="noreferrer noopener" className={chip}>
-                  📷 Photos
+                  📷 photos
                 </a>
               ) : null}
             </div>
@@ -203,14 +203,14 @@ export default function EventCard({
           {payOpen && event.pay_link ? (
             <div className="animate-rise mt-2 flex flex-col items-center gap-2 rounded-lg border border-line bg-surface p-3">
               <QrCanvas value={event.pay_link} />
-              <p className="text-xs text-muted">Scan to pay, or</p>
+              <p className="text-xs text-muted">scan to pay, or</p>
               <a
                 href={event.pay_link}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="rounded-full bg-accent px-4 py-1.5 text-xs font-medium text-white"
               >
-                Open payment link
+                open the payment link
               </a>
             </div>
           ) : null}
@@ -230,7 +230,7 @@ export default function EventCard({
                 target="_blank" rel="noreferrer noopener"
                 className="block bg-paper px-3 py-1.5 text-center text-xs text-accent hover:underline"
               >
-                Open in Google Maps →
+                open in Google Maps →
               </a>
             </div>
           ) : null}
@@ -240,23 +240,23 @@ export default function EventCard({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {iAmComing ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent">
-                  ✅ You&apos;re coming
+                  ✅ you&apos;re locked in
                 </span>
               ) : confirmingCome ? (
                 <span className="animate-rise inline-flex flex-wrap items-center gap-2 rounded-lg bg-paper px-3 py-2 text-xs">
-                  <span>One-time — no backing out. No-shows get marked 👻.</span>
+                  <span>one tap and you&apos;re in for real — no take-backs. flake and the board marks you 👻.</span>
                   <button ref={comeBtn} onClick={come} disabled={coming}
                     className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-50">
-                    {coming ? '…' : "I'm sure"}
+                    {coming ? '…' : 'bet, lock it'}
                   </button>
                   <button onClick={() => setConfirmingCome(false)} className="text-muted hover:text-ink">
-                    Not yet
+                    nvm
                   </button>
                 </span>
               ) : (
                 <button onClick={() => setConfirmingCome(true)}
                   className="rounded-full border border-accent px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft">
-                  🙋 I&apos;m coming
+                  🙋 I&apos;m pulling up
                 </button>
               )}
               <button
@@ -275,7 +275,7 @@ export default function EventCard({
               <ComingFaces rsvps={rsvps} showGhosts />
               {isAuthor ? (
                 <button onClick={() => setGhostPanel((v) => !v)} className="text-accent hover:underline">
-                  {ghostPanel ? 'done' : ghosts.length ? 'edit no-shows' : 'mark no-shows'}
+                  {ghostPanel ? 'done' : ghosts.length ? 'edit the ghosts' : 'name the ghosts'}
                 </button>
               ) : null}
             </div>
@@ -284,7 +284,7 @@ export default function EventCard({
           {/* Author's after-event attendance panel. */}
           {ghostPanel && isAuthor && past ? (
             <div className="animate-rise mt-2 space-y-1 rounded-lg bg-paper p-2">
-              <p className="text-xs text-muted">Who said they&apos;re coming and didn&apos;t show?</p>
+              <p className="text-xs text-muted">who said yes and ghosted?</p>
               {rsvps.map((r) => (
                 <label key={r.user_id} className="flex items-center gap-2 py-0.5 text-sm">
                   <input
@@ -294,7 +294,7 @@ export default function EventCard({
                     className="accent-accent"
                   />
                   <Avatar profile={r} size={20} />
-                  <span className="min-w-0 truncate">{r.display_name ?? 'Someone'}</span>
+                  <span className="min-w-0 truncate">{r.display_name ?? 'someone'}</span>
                   {r.ghosted ? <span aria-hidden className="ghost-in">👻</span> : null}
                 </label>
               ))}
@@ -303,20 +303,20 @@ export default function EventCard({
 
           <div className="mt-3 flex items-center gap-2 text-xs text-muted">
             <Avatar profile={{ display_name: event.author_name, avatar_url: event.author_avatar }} size={20} />
-            <span>{event.author_name ?? 'Someone'}</span>
+            <span>{event.author_name ?? 'someone'}</span>
             {event.ups + event.downs > 0 ? <span>· {event.ups} up, {event.downs} down</span> : null}
             <span className="ml-auto flex items-center gap-3">
               {canEdit && !past ? (
-                <button onClick={onEdit} className="hover:text-ink">Edit</button>
+                <button onClick={onEdit} className="hover:text-ink">edit</button>
               ) : null}
               {canDelete ? (
                 confirmingDelete ? (
                   <span className="flex items-center gap-2">
-                    <button onClick={onDelete} className="font-medium text-down">Delete</button>
-                    <button onClick={() => setConfirmingDelete(false)} className="hover:text-ink">Keep</button>
+                    <button onClick={onDelete} className="font-medium text-down">delete</button>
+                    <button onClick={() => setConfirmingDelete(false)} className="hover:text-ink">keep</button>
                   </span>
                 ) : (
-                  <button onClick={() => setConfirmingDelete(true)} className="hover:text-ink">Remove</button>
+                  <button onClick={() => setConfirmingDelete(true)} className="hover:text-ink">remove</button>
                 )
               ) : null}
             </span>
@@ -334,7 +334,7 @@ function ComingFaces({ rsvps, showGhosts = false }: { rsvps: Rsvp[]; showGhosts?
       <span className="flex -space-x-1.5">
         {shown.map((r) => (
           <span key={r.user_id} className={`relative rounded-full ring-2 ring-surface ${showGhosts && r.ghosted ? 'opacity-50' : ''}`}
-            title={`${r.display_name ?? 'Someone'}${showGhosts && r.ghosted ? ' — ghosted 👻' : ''}`}>
+            title={`${r.display_name ?? 'someone'}${showGhosts && r.ghosted ? ' — ghosted 👻' : ''}`}>
             <Avatar profile={r} size={20} />
             {showGhosts && r.ghosted ? (
               <span className="absolute -right-1 -top-1 text-[10px]">👻</span>
@@ -343,7 +343,7 @@ function ComingFaces({ rsvps, showGhosts = false }: { rsvps: Rsvp[]; showGhosts?
         ))}
       </span>
       <span className="text-xs text-muted">
-        {rsvps.length} coming{rsvps.length > shown.length ? ` (+${rsvps.length - shown.length})` : ''}
+        {rsvps.length} locked in{rsvps.length > shown.length ? ` (+${rsvps.length - shown.length})` : ''}
       </span>
     </span>
   )

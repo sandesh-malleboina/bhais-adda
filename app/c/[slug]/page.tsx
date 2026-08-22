@@ -229,7 +229,7 @@ function Board({ slug }: { slug: string | null }) {
                 tab === t ? 'font-medium text-accent' : 'text-muted hover:text-ink'
               }`}
             >
-              {t === 'upcoming' ? `Upcoming (${upcoming.length})` : `Older (${older.length})`}
+              {t === 'upcoming' ? `up next (${upcoming.length})` : `the lore (${older.length})`}
             </button>
           ))}
           <span
@@ -263,8 +263,8 @@ function Board({ slug }: { slug: string | null }) {
       ) : shown.length === 0 ? (
         <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
           {tab === 'upcoming'
-            ? 'Nothing planned. Tap a chip above and start something.'
-            : 'Nothing has happened yet.'}
+            ? 'board’s dead 💀 tap a chip and start something.'
+            : 'no lore yet.'}
         </p>
       ) : (
         <div className="space-y-3">
@@ -372,7 +372,7 @@ function FeedbackBox({ communityId, userId }: { communityId: string; userId: str
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value.slice(0, 1000))}
-            placeholder="What would make planning with your people easier?"
+            placeholder="what would make planning with your people less painful?"
             rows={3}
             autoFocus
             className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"

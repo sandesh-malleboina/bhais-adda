@@ -10,12 +10,12 @@ type Preview =
   | { valid: false; reason: string }
 
 const REASONS: Record<string, string> = {
-  invalid: 'This link doesn’t exist. Ask for a fresh one.',
-  expired: 'This link has expired. Ask for a fresh one.',
-  revoked: 'This link was cancelled by the leader.',
-  used_up: 'This link has already been used. Ask for a fresh one.',
-  not_configured: 'The app isn’t configured yet. Tell whoever set it up.',
-  server_error: 'Something broke on our side. Try again in a minute.',
+  invalid: 'no such link. ask for a fresh one.',
+  expired: 'this link expired. ask for a fresh one.',
+  revoked: 'the leader cancelled this link.',
+  used_up: 'someone already used this one. ask for a fresh one.',
+  not_configured: 'the app isn’t set up yet. tell whoever built it.',
+  server_error: 'something broke on our side. try again in a minute.',
 }
 
 export default function JoinPage() {
@@ -88,7 +88,7 @@ export default function JoinPage() {
 
   if (!preview.valid) {
     return (
-      <Frame emoji="🙈" title="That invite won’t work">
+      <Frame emoji="🙈" title="this link’s cooked">
         <p className="text-sm text-muted">{REASONS[preview.reason] ?? REASONS.invalid}</p>
       </Frame>
     )
@@ -96,7 +96,7 @@ export default function JoinPage() {
 
   if (failure) {
     return (
-      <Frame emoji="😕" title="Couldn’t get you in">
+      <Frame emoji="😕" title="couldn’t get you in">
         <p className="text-sm text-muted">{REASONS[failure] ?? REASONS.server_error}</p>
         <button
           onClick={() => {
@@ -105,7 +105,7 @@ export default function JoinPage() {
           }}
           className="mt-4 rounded-full border border-line px-4 py-2 text-sm hover:bg-paper"
         >
-          Try again
+          try again
         </button>
       </Frame>
     )
@@ -113,23 +113,23 @@ export default function JoinPage() {
 
   if (joining || (user && !sessionLoading)) {
     return (
-      <Frame emoji="🚲" title={`Joining ${preview.community}…`}>
+      <Frame emoji="🚲" title={`letting you into ${preview.community}…`}>
         <Spinner />
       </Frame>
     )
   }
 
   return (
-    <Frame emoji="🚲" title={`You’re invited to ${preview.community}`}>
+    <Frame emoji="🚲" title={`you’re in ✨ ${preview.community}`}>
       <p className="text-sm text-muted">
-        {preview.inviter ? `${preview.inviter} invited you.` : 'A leader invited you.'} Sign in with
+        {preview.inviter ? `${preview.inviter} pulled you in.` : 'a leader pulled you in.'} Sign in with
         Google and you&apos;re in — this link is the only door.
       </p>
       <button
         onClick={() => void signInWithGoogle(`/join/${token}`)}
         className="mt-6 w-full rounded-full bg-accent px-4 py-3 font-medium text-white hover:opacity-90"
       >
-        Continue with Google
+        continue with Google
       </button>
       <p className="mt-4 text-xs text-muted">
         We only ever store your name, your picture, the pin you drop and an optional one-line status.

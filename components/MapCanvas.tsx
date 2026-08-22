@@ -4,6 +4,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { CommunityMember } from '@/lib/types'
 import { fanOutOffsets, hasPin, isTodayOrLater } from '@/lib/geo'
+import { onThemeChange, resolveTheme, type ResolvedTheme } from '@/lib/theme'
 
 type Props = {
   members: CommunityMember[]
@@ -15,6 +16,21 @@ type Props = {
   focus: { userId: string; nonce: number } | null
   onSelect: (member: CommunityMember | null) => void
 }
+
+/**
+ * CARTO's Positron and Dark Matter, served as plain raster tiles: no key, no
+ * account, and a real dark basemap — which is why globals.css no longer fakes
+ * one by inverting the OSM tiles. Attribution has to credit CARTO alongside
+ * OpenStreetMap. {r} asks for @2x on retina screens.
+ */
+const TILES: Record<ResolvedTheme, string> = {
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+}
+
+const TILE_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ' +
+  '&copy; <a href="https://carto.com/attributions">CARTO</a>'
 
 function escapeHtml(value: string): string {
   return value
@@ -101,6 +117,8 @@ export default function MapCanvas({
       instance.setView(c, z)
     }
   })
+  // Held so the theme effect can retarget the layer without rebuilding the map.
+  const tiles = useRef<L.TileLayer | null>(null)
   // Kept in a ref so the init effect never needs to re-run when the parent re-renders.
   const select = useRef(onSelect)
   select.current = onSelect
@@ -115,10 +133,10 @@ export default function MapCanvas({
       preferCanvas: false,
     })
     L.control.zoom({ position: 'bottomright' }).addTo(instance)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    tiles.current = L.tileLayer(TILES[resolveTheme()], {
       maxZoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      subdomains: 'abcd',
+      attribution: TILE_ATTRIBUTION,
     }).addTo(instance)
     layer.current = L.layerGroup().addTo(instance)
     instance.on('click', () => select.current(null))
@@ -159,10 +177,17 @@ export default function MapCanvas({
       map.current = null
       layer.current = null
       markers.current.clear()
+      tiles.current = null
     }
     // Intentionally once: center/zoom are only the *initial* view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Leaflet cannot read CSS, so the basemap is the one part of the theme that
+  // has to be switched by hand — on the button, and on the OS flipping while
+  // the choice is still auto. setUrl swaps in place: no layer teardown, no
+  // flash of empty grid.
+  useEffect(() => onThemeChange((theme) => tiles.current?.setUrl(TILES[theme])), [])
 
   // Rebuild markers whenever the roster changes.
   useEffect(() => {

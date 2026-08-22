@@ -87,12 +87,12 @@ export default function MemberCard({
             <p className="mt-0.5 text-sm whitespace-pre-wrap text-ink">{member.status}</p>
           ) : null}
           <p className="mt-1 text-xs text-muted">
-            {member.area_label || 'No area written'}
-            {km != null ? ` · ${prettyKm(km)} away` : ''} · here since {since}
+            {member.area_label || 'somewhere in the city'}
+            {km != null ? ` · ${prettyKm(km)} away` : ''} · og since {since}
           </p>
           {away ? (
             <p className="mt-1 inline-flex rounded-full bg-paper px-2 py-0.5 text-xs text-muted">
-              ✈️ Away till {prettyDate(member.away_until as string)}
+              ✈️ MIA till {prettyDate(member.away_until as string)}
             </p>
           ) : null}
         </div>
@@ -109,13 +109,13 @@ export default function MemberCard({
         <div className="mt-2 text-right text-xs">
           {kickArmed ? (
             <span className="inline-flex items-center gap-2">
-              <span className="text-muted">Remove from this adda?</span>
-              <button onClick={onKick} className="font-medium text-down">Remove</button>
-              <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">Keep</button>
+              <span className="text-muted">kick them from the adda?</span>
+              <button onClick={onKick} className="font-medium text-down">kick</button>
+              <button onClick={() => setKickArmed(false)} className="text-muted hover:text-ink">nvm</button>
             </span>
           ) : (
             <button onClick={() => setKickArmed(true)} className="text-muted hover:text-down">
-              Remove member…
+              kick someone out…
             </button>
           )}
         </div>
@@ -129,13 +129,13 @@ export default function MemberCard({
             rel="noreferrer"
             className="flex-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:opacity-90"
           >
-            Directions
+            take me there
           </a>
           <button
             onClick={copyPin}
             className="rounded-full border border-line px-3 py-2 text-sm text-muted hover:bg-paper hover:text-ink"
           >
-            {copied ? 'Copied' : 'Copy pin'}
+            {copied ? 'copied' : 'copy pin'}
           </button>
           <button
             onClick={copyMemberLink}
@@ -147,7 +147,7 @@ export default function MemberCard({
         </div>
       ) : (
         <p className="mt-3 rounded-lg bg-paper px-3 py-2 text-xs text-muted">
-          {member.display_name.split(' ')[0]} hasn&apos;t dropped a pin yet.
+          {member.display_name.split(' ')[0]} is off the grid 🫥
         </p>
       )}
     </div>
