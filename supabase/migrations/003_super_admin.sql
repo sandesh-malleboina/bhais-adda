@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 002 — super admin oversight, and one leader at most.
+-- Migration 003 — super admin oversight, and one leader at most.
 -- Paste into the Supabase SQL editor and Run. Idempotent, safe to re-run.
 --
 -- The problem this fixes: a super admin would create a community, hand

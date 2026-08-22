@@ -634,7 +634,7 @@ grant execute on function public.leave_community(uuid) to authenticated;
 
 -- ===== Migration 003: super admin oversight (kept in sync — see migrations/003_super_admin.sql) =====
 -- ============================================================================
--- Migration 002 — super admin oversight, and one leader at most.
+-- Migration 003 — super admin oversight, and one leader at most.
 -- Paste into the Supabase SQL editor and Run. Idempotent, safe to re-run.
 --
 -- The problem this fixes: a super admin would create a community, hand
