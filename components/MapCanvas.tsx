@@ -39,20 +39,29 @@ function pinHtml(
   stagger: number
 ): string {
   const name = escapeHtml(member.display_name)
-  const away = member.away_until && isTodayOrLater(member.away_until)
+  const away = Boolean(member.away_until && isTodayOrLater(member.away_until))
   const inner = member.avatar_url
     ? `<img src="${escapeHtml(member.avatar_url)}" alt="${name}" />`
     : `<span class="adda-pin-fallback">${escapeHtml(member.display_name.charAt(0).toUpperCase() || '?')}</span>`
   const badge = member.emoji
     ? `<span class="adda-pin-emoji">${escapeHtml(member.emoji)}</span>`
     : ''
-  // --i is no longer clamped. It used to stop at 12, which meant every pin past
-  // the twelfth shared one delay and the tail of a big roster all landed at
-  // once. Instead the per-pin step shrinks as the roster grows, so the whole
-  // cascade still finishes in about the same time however many people there are.
-  const drop =
-    dropIndex >= 0 ? ` adda-drop" style="--i:${dropIndex};--step:${stagger}ms` : ''
-  return `<div class="adda-pin${isMe ? ' is-me' : ''}${drop}${away ? ' is-away' : ''}" title="${name}${away ? ' (away)' : ''}">${inner}${badge}</div>`
+
+  // Built as separate lists rather than by concatenating fragments of markup.
+  // The previous version opened `style="` inside the class fragment and let the
+  // caller close it, so anything appended afterwards landed inside the style
+  // attribute — which silently swallowed `is-away` and left away pins
+  // undimmed and unanimated. Keeping class and style apart makes that
+  // impossible.
+  const classes = ['adda-pin']
+  if (isMe) classes.push('is-me')
+  if (away) classes.push('is-away')
+  if (dropIndex >= 0) classes.push('adda-drop')
+
+  const style = dropIndex >= 0 ? ` style="--i:${dropIndex};--step:${stagger}ms"` : ''
+  const title = `${name}${away ? ' (MIA)' : ''}`
+
+  return `<div class="${classes.join(' ')}"${style} title="${title}">${inner}${badge}</div>`
 }
 
 export default function MapCanvas({
