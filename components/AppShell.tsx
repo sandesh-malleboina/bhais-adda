@@ -11,10 +11,12 @@ import {
   useProfile,
   useSession,
 } from '@/lib/hooks'
+import { hasSeenLocally, markSeenLocally } from '@/lib/onboarding'
 import { isProfileComplete } from '@/lib/profile'
 import type { MyCommunity, Profile } from '@/lib/types'
 import CommunitySwitcher from './CommunitySwitcher'
 import NotificationBell from './NotificationBell'
+import OnboardingDeck from './onboarding/OnboardingDeck'
 import { FullPage } from './Spinner'
 import ThemeToggle from './ThemeToggle'
 
@@ -76,6 +78,13 @@ export default function AppShell({
     reload: reloadCommunities,
   } = useMyCommunities(user?.id, isAdmin)
   const [slug, setSlug] = useState<string | null>(null)
+  const [helpOpen, setHelpOpen] = useState(false)
+  // Seeded from this device so a missing onboarded_at column (pre-migration)
+  // doesn't reopen the deck on every navigation — see lib/onboarding.ts.
+  const [localSeen, setLocalSeen] = useState(false)
+  useEffect(() => {
+    if (user) setLocalSeen(hasSeenLocally(user.id))
+  }, [user])
 
   // Resolve which community is active: the page's own slug wins, then ?c=,
   // then whatever was used last, then simply the first one.
@@ -128,6 +137,17 @@ export default function AppShell({
   }
 
   const noCommunities = communities.length === 0
+  // undefined (column doesn't exist yet) and null (exists, not done) both
+  // mean "show the deck" — only a real timestamp, or the local fallback,
+  // counts as seen.
+  const needsOnboarding = Boolean(profile) && profile?.onboarded_at == null && !localSeen
+
+  function closeDeck() {
+    if (user) markSeenLocally(user.id)
+    setLocalSeen(true)
+    setHelpOpen(false)
+    void reloadProfile()
+  }
 
   return (
     <AddaContext.Provider value={ctx}>
@@ -140,12 +160,16 @@ export default function AppShell({
           isAdmin={isAdmin}
           onSelectCommunity={selectSlug}
           reloadProfile={reloadProfile}
+          onHelp={() => setHelpOpen(true)}
         />
         <main className="flex-1 pb-14 sm:pb-0">
           {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
         </main>
         <BottomNav communities={communities} activeSlug={slug} isAdmin={isAdmin} />
       </div>
+      {needsOnboarding || helpOpen ? (
+        <OnboardingDeck userId={user.id} dismissible={!needsOnboarding} onClose={closeDeck} />
+      ) : null}
     </AddaContext.Provider>
   )
 }
@@ -158,6 +182,7 @@ function NavBar({
   isAdmin,
   onSelectCommunity,
   reloadProfile,
+  onHelp,
 }: {
   userId: string
   profile: Profile | null
@@ -166,6 +191,7 @@ function NavBar({
   isAdmin: boolean
   onSelectCommunity: (slug: string) => void
   reloadProfile: () => Promise<void>
+  onHelp: () => void
 }) {
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
@@ -223,6 +249,17 @@ function NavBar({
           seenAt={profile?.notifications_seen_at ?? profile?.created_at ?? new Date(0).toISOString()}
           onSeen={() => void reloadProfile()}
         />
+
+        {/* Replays the first-login card deck on demand — the only way back
+            into it once the one free showing has already happened. */}
+        <button
+          onClick={onHelp}
+          aria-label="Show the intro cards again"
+          title="Show the intro cards again"
+          className="grid size-8 place-items-center rounded-full border border-line text-xs font-bold text-muted transition-colors hover:border-accent hover:text-accent"
+        >
+          ?
+        </button>
 
         <ThemeToggle />
 

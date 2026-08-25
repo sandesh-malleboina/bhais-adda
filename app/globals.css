@@ -483,3 +483,19 @@ button:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   .page-from-right, .page-from-left, .page-fade { animation: none; }
 }
+
+/* The onboarding deck's card-in — a smaller, faster cousin of page-from-right:
+   the next card arrives from the right like it was swiped into place, rather
+   than just appearing. Used only while a finger isn't already dragging it (the
+   live drag sets its own transform via inline style), so `backwards` and a
+   plain re-trigger on key change are enough — no JS animation state needed. */
+@keyframes card-in {
+  from { opacity: 0; transform: translate3d(28px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.animate-card-in { animation: card-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-in { animation: none; }
+}

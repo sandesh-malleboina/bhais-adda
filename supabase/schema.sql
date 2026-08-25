@@ -1021,3 +1021,14 @@ end $$;
 
 alter table public.profiles
   add column if not exists notifications_seen_at timestamptz not null default now();
+
+-- ============================================================================
+-- Migration 009 — the onboarding-deck flag.
+--
+-- Nullable on purpose: null means "hasn't finished the first-login card deck
+-- yet". No separate table, no localStorage — the profile row is already the
+-- first-login signal AppShell uses.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists onboarded_at timestamptz;

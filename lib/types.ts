@@ -19,6 +19,12 @@ export type Profile = {
    * callers fall back to `created_at` (nothing before signup can be new).
    */
   notifications_seen_at?: string
+  /**
+   * When this account finished the first-login card deck. Null (or, before
+   * migration 009 runs, absent) means it hasn't yet — both are treated the
+   * same way: show the deck.
+   */
+  onboarded_at?: string | null
   created_at: string
   updated_at: string
 }
