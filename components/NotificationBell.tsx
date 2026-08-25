@@ -32,11 +32,17 @@ const PANEL_WIDTH = 320
 const MARGIN = 12
 
 /**
- * What's new since you last looked, across every community you're in:
- * new plans, new "I'm pulling up"s, new members, leadership changes, someone
- * updating their profile, and community settings edits. Deliberately not
- * chat — a live thread you can already see is filling up is not something
- * that needs a second nudge on top.
+ * What's been happening across every community you're in: new plans, new
+ * "I'm pulling up"s, new members, leadership changes, someone updating their
+ * profile, and community settings edits. Deliberately not chat — a live
+ * thread you can already see filling up doesn't need a second nudge on top.
+ *
+ * The badge is an unread count (since notifications_seen_at), but the panel
+ * itself always shows the last 20 regardless of what's "new" — opening it is
+ * for catching up on recent activity, not a queue that empties the instant
+ * you glance at it. It only marks everything seen when you actually leave —
+ * an outside tap, a notification link, or the bell itself closing it — never
+ * on open, which is what used to clear the badge before you'd read a thing.
  *
  * Entirely in-app: no push, no permission prompt, no service worker. The
  * badge count is six cheap `count: exact, head: true` queries, one per
@@ -121,9 +127,31 @@ export default function NotificationBell({
   }, [refreshCount])
   useRefetchOnFocus(refreshCount)
 
+  // Marks everything caught up: bumps notifications_seen_at and clears the
+  // badge. Deliberately NOT called on open — that used to wipe the badge
+  // before you'd read a single row, so glancing at the bell to check what
+  // happened made the "what happened" disappear in the same tap. Called from
+  // every real way of leaving the panel instead (outside tap, a notification
+  // link, the bell itself toggling closed), so the badge stays honest for as
+  // long as you're actually looking at it.
+  async function markSeen() {
+    setCount(0)
+    await supabase.from('profiles').update({ notifications_seen_at: new Date().toISOString() }).eq('id', userId)
+    onSeen()
+  }
+
+  function close() {
+    setOpen(false)
+    void markSeen()
+  }
+
   async function toggle() {
     const next = !open
-    if (next && buttonRef.current) {
+    if (!next) {
+      close()
+      return
+    }
+    if (buttonRef.current) {
       // Computed fresh at open time, not tracked continuously: the dropdown
       // is short-lived and closes on any outside tap, so there's nothing to
       // reposition for. Clamped so a bell near the right edge on a phone
@@ -135,22 +163,23 @@ export default function NotificationBell({
       const left = Math.min(Math.max(MARGIN, rect.right - width), window.innerWidth - width - MARGIN)
       setPos({ top: rect.bottom + 8, left, width })
     }
-    setOpen(next)
-    if (!next || communityIds.length === 0) return
+    setOpen(true)
+    if (communityIds.length === 0) return
 
+    // The last 20 overall, not "new since you last looked" — opening this
+    // is "what's been happening", a short history to browse, not a
+    // once-only unread queue that empties the moment you glance at it.
     const [plans, rsvps, members, leaders, profiles, settings] = await Promise.all([
       supabase
         .from('events_with_author')
         .select('id, community_id, title, author_name, created_at')
         .in('community_id', communityIds)
-        .gt('created_at', seenAt)
         .order('created_at', { ascending: false })
         .limit(20),
       supabase
         .from('event_rsvps_with_context')
         .select('event_id, community_id, event_title, display_name, created_at')
         .in('community_id', communityIds)
-        .gt('created_at', seenAt)
         .neq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(20),
@@ -158,7 +187,6 @@ export default function NotificationBell({
         .from('community_members')
         .select('user_id, community_id, display_name, joined_at')
         .in('community_id', communityIds)
-        .gt('joined_at', seenAt)
         .neq('user_id', userId)
         .order('joined_at', { ascending: false })
         .limit(20),
@@ -167,14 +195,12 @@ export default function NotificationBell({
         .select('user_id, community_id, display_name, role_changed_at')
         .in('community_id', communityIds)
         .eq('role', 'leader')
-        .gt('role_changed_at', seenAt)
         .order('role_changed_at', { ascending: false })
         .limit(20),
       supabase
         .from('community_members')
         .select('user_id, community_id, display_name, profile_updated_at')
         .in('community_id', communityIds)
-        .gt('profile_updated_at', seenAt)
         .neq('user_id', userId)
         .order('profile_updated_at', { ascending: false })
         .limit(20),
@@ -182,7 +208,6 @@ export default function NotificationBell({
         .from('communities')
         .select('id, name, updated_at')
         .in('id', communityIds)
-        .gt('updated_at', seenAt)
         .order('updated_at', { ascending: false })
         .limit(20),
     ])
@@ -284,15 +309,11 @@ export default function NotificationBell({
           createdAt: c.updated_at,
         })
       ),
-    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    ]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 20)
 
     setItems(rows)
-
-    // Seen the moment the dropdown opens, same moment the badge clears —
-    // reading further down the list doesn't get to re-trigger the count.
-    setCount(0)
-    await supabase.from('profiles').update({ notifications_seen_at: new Date().toISOString() }).eq('id', userId)
-    onSeen()
   }
 
   return (
@@ -324,23 +345,23 @@ export default function NotificationBell({
                   inside it only ever covered the 56px header bar, not the
                   page, which is why tapping the map or anywhere below the
                   header never reached this and closed the panel. */}
-              <div className="fixed inset-0 z-[690]" onClick={() => setOpen(false)} />
+              <div className="fixed inset-0 z-[690]" onClick={close} />
               <div
                 className="animate-sheet fixed z-[700] max-h-[70dvh] overflow-y-auto rounded-card border border-line bg-surface shadow-lg"
                 style={{ top: pos.top, left: pos.left, width: pos.width }}
               >
-                <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted">what&apos;s new</p>
+                <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted">recent activity</p>
                 {items === null ? (
                   <p className="p-4 text-sm text-muted">loading…</p>
                 ) : items.length === 0 ? (
-                  <p className="p-4 text-sm text-muted">nothing new since last time</p>
+                  <p className="p-4 text-sm text-muted">nothing here yet</p>
                 ) : (
                   <ul className="divide-y divide-line pb-1">
                     {items.map((item) => (
                       <li key={`${item.kind}-${item.id}`}>
                         <Link
                           href={item.kind === 'plan' || item.kind === 'rsvp' ? `/c/${item.slug}` : `/?c=${item.slug}`}
-                          onClick={() => setOpen(false)}
+                          onClick={close}
                           className="block px-3 py-2 hover:bg-paper"
                         >
                           <p className="text-xs text-muted">
