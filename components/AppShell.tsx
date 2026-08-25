@@ -11,6 +11,7 @@ import {
   useProfile,
   useSession,
 } from '@/lib/hooks'
+import { isProfileComplete } from '@/lib/profile'
 import type { MyCommunity, Profile } from '@/lib/types'
 import CommunitySwitcher from './CommunitySwitcher'
 import { FullPage } from './Spinner'
@@ -213,12 +214,19 @@ function NavBar({
 
         <Link
           href="/me"
-          aria-label="Your profile"
-          className={`shrink-0 rounded-full transition-shadow ${
+          aria-label={isProfileComplete(profile) ? 'Your profile' : 'Your profile — still needs a few things'}
+          title={isProfileComplete(profile) ? undefined : "you've still got a few things to fill in"}
+          className={`relative shrink-0 rounded-full transition-shadow ${
             pathname === '/me' ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface' : ''
           }`}
         >
           <Avatar profile={profile} size={32} />
+          {!isProfileComplete(profile) ? (
+            <span
+              aria-hidden
+              className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-surface bg-down"
+            />
+          ) : null}
         </Link>
       </div>
     </header>

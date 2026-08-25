@@ -254,7 +254,18 @@ function MeView() {
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium">Status</span>
+          <span className="flex items-center justify-between">
+            <span className="text-sm font-medium">Status</span>
+            {/* A real, in-voice value — not an empty field pretending to be
+                filled in. Typing this counts as done same as anything else. */}
+            <button
+              type="button"
+              onClick={() => setStatus('nah, keeping that to myself 🤐')}
+              className="text-xs text-muted hover:text-ink"
+            >
+              nah, skip 🙅
+            </button>
+          </span>
           <input
             value={status}
             onChange={(e) => setStatus(e.target.value.slice(0, 140))}
@@ -289,7 +300,16 @@ function MeView() {
           }}
         />
         <label className="block">
-          <span className="text-sm font-medium">Area name</span>
+          <span className="flex items-center justify-between">
+            <span className="text-sm font-medium">Area name</span>
+            <button
+              type="button"
+              onClick={() => setArea("somewhere around, don't @ me 👀")}
+              className="text-xs text-muted hover:text-ink"
+            >
+              nah, skip 🙅
+            </button>
+          </span>
           <input
             value={area}
             onChange={(e) => setArea(e.target.value)}
