@@ -6,26 +6,43 @@ import { supabase } from '@/lib/supabase/browser'
 import { useRefetchOnFocus } from '@/lib/hooks'
 import type { MyCommunity } from '@/lib/types'
 
+type Kind = 'plan' | 'rsvp' | 'member' | 'leader' | 'profile' | 'settings'
+
 type Item = {
-  kind: 'message' | 'plan'
+  kind: Kind
   id: string
-  communityId: string
-  communityName: string
   slug: string
-  title: string
-  by: string | null
+  communityName: string
+  icon: string
+  headline: string
+  detail: string
   createdAt: string
+}
+
+const ICON: Record<Kind, string> = {
+  plan: '📋',
+  rsvp: '🙋',
+  member: '👋',
+  leader: '👑',
+  profile: '✏️',
+  settings: '⚙️',
 }
 
 const PANEL_WIDTH = 320
 const MARGIN = 12
 
 /**
- * What's new since you last looked — new chat messages and new plans, across
- * every community you're in. Entirely in-app: no push, no permission prompt,
- * no service worker. The count is two cheap `count: exact, head: true`
- * queries so it costs almost nothing on every page load; the actual list is
- * only fetched once the dropdown opens.
+ * What's new since you last looked, across every community you're in:
+ * new plans, new "I'm pulling up"s, new members, leadership changes, someone
+ * updating their profile, and community settings edits. Deliberately not
+ * chat — a live thread you can already see is filling up is not something
+ * that needs a second nudge on top.
+ *
+ * Entirely in-app: no push, no permission prompt, no service worker. The
+ * badge count is six cheap `count: exact, head: true` queries, one per
+ * source, so it costs almost nothing on every page load; the actual list —
+ * six more queries, this time for real rows — is only fetched once the
+ * dropdown opens.
  */
 export default function NotificationBell({
   userId,
@@ -48,29 +65,56 @@ export default function NotificationBell({
 
   const communityIds = communities.map((c) => c.id)
   const bySlug = new Map(communities.map((c) => [c.id, c]))
+  const nameOf = (id: string) => bySlug.get(id)?.name ?? 'a community'
+  const slugOf = (id: string) => bySlug.get(id)?.slug ?? ''
 
   const refreshCount = useCallback(async () => {
     if (communityIds.length === 0) {
       setCount(0)
       return
     }
-    const [msgs, plans] = await Promise.all([
+    const head = { count: 'exact' as const, head: true }
+    const [plans, rsvps, members, leaders, profiles, settings] = await Promise.all([
+      supabase.from('events').select('id', head).in('community_id', communityIds).gt('created_at', seenAt),
       supabase
-        .from('messages')
-        .select('id', { count: 'exact', head: true })
+        .from('event_rsvps_with_context')
+        .select('event_id', head)
         .in('community_id', communityIds)
-        .gt('created_at', seenAt),
+        .gt('created_at', seenAt)
+        .neq('user_id', userId),
       supabase
-        .from('events')
-        .select('id', { count: 'exact', head: true })
+        .from('community_members')
+        .select('user_id', head)
         .in('community_id', communityIds)
-        .gt('created_at', seenAt),
+        .gt('joined_at', seenAt)
+        .neq('user_id', userId),
+      supabase
+        .from('community_members')
+        .select('user_id', head)
+        .in('community_id', communityIds)
+        .eq('role', 'leader')
+        .gt('role_changed_at', seenAt),
+      supabase
+        .from('community_members')
+        .select('user_id', head)
+        .in('community_id', communityIds)
+        .gt('profile_updated_at', seenAt)
+        .neq('user_id', userId),
+      supabase.from('communities').select('id', head).in('id', communityIds).gt('updated_at', seenAt),
     ])
-    setCount((msgs.count ?? 0) + (plans.count ?? 0))
-    // No table yet (migration 008 not run) reads as "nothing new" rather than
-    // an error banner — there is genuinely nothing to show either way.
+    setCount(
+      (plans.count ?? 0) +
+        (rsvps.count ?? 0) +
+        (members.count ?? 0) +
+        (leaders.count ?? 0) +
+        (profiles.count ?? 0) +
+        (settings.count ?? 0)
+    )
+    // A source whose migration hasn't run yet errors and reads as "nothing
+    // new" from it rather than an error banner — there is genuinely nothing
+    // to show either way.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityIds.join(','), seenAt])
+  }, [communityIds.join(','), seenAt, userId])
 
   useEffect(() => {
     void refreshCount()
@@ -94,14 +138,7 @@ export default function NotificationBell({
     setOpen(next)
     if (!next || communityIds.length === 0) return
 
-    const [msgs, plans] = await Promise.all([
-      supabase
-        .from('messages_with_author')
-        .select('id, community_id, body, author_name, created_at')
-        .in('community_id', communityIds)
-        .gt('created_at', seenAt)
-        .order('created_at', { ascending: false })
-        .limit(20),
+    const [plans, rsvps, members, leaders, profiles, settings] = await Promise.all([
       supabase
         .from('events_with_author')
         .select('id, community_id, title, author_name, created_at')
@@ -109,31 +146,142 @@ export default function NotificationBell({
         .gt('created_at', seenAt)
         .order('created_at', { ascending: false })
         .limit(20),
+      supabase
+        .from('event_rsvps_with_context')
+        .select('event_id, community_id, event_title, display_name, created_at')
+        .in('community_id', communityIds)
+        .gt('created_at', seenAt)
+        .neq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20),
+      supabase
+        .from('community_members')
+        .select('user_id, community_id, display_name, joined_at')
+        .in('community_id', communityIds)
+        .gt('joined_at', seenAt)
+        .neq('user_id', userId)
+        .order('joined_at', { ascending: false })
+        .limit(20),
+      supabase
+        .from('community_members')
+        .select('user_id, community_id, display_name, role_changed_at')
+        .in('community_id', communityIds)
+        .eq('role', 'leader')
+        .gt('role_changed_at', seenAt)
+        .order('role_changed_at', { ascending: false })
+        .limit(20),
+      supabase
+        .from('community_members')
+        .select('user_id, community_id, display_name, profile_updated_at')
+        .in('community_id', communityIds)
+        .gt('profile_updated_at', seenAt)
+        .neq('user_id', userId)
+        .order('profile_updated_at', { ascending: false })
+        .limit(20),
+      supabase
+        .from('communities')
+        .select('id, name, updated_at')
+        .in('id', communityIds)
+        .gt('updated_at', seenAt)
+        .order('updated_at', { ascending: false })
+        .limit(20),
     ])
 
     const rows: Item[] = [
-      ...((msgs.data ?? []) as { id: string; community_id: string; body: string; author_name: string | null; created_at: string }[]).map(
-        (m) => ({
-          kind: 'message' as const,
-          id: m.id,
-          communityId: m.community_id,
-          communityName: bySlug.get(m.community_id)?.name ?? 'a community',
-          slug: bySlug.get(m.community_id)?.slug ?? '',
-          title: m.body,
-          by: m.author_name,
-          createdAt: m.created_at,
+      ...((plans.data ?? []) as { id: string; community_id: string; title: string; author_name: string | null; created_at: string }[]).map(
+        (e): Item => ({
+          kind: 'plan',
+          id: e.id,
+          slug: slugOf(e.community_id),
+          communityName: nameOf(e.community_id),
+          icon: ICON.plan,
+          headline: e.title,
+          detail: e.author_name ? `posted by ${e.author_name}` : 'a new plan',
+          createdAt: e.created_at,
         })
       ),
-      ...((plans.data ?? []) as { id: string; community_id: string; title: string; author_name: string | null; created_at: string }[]).map(
-        (e) => ({
-          kind: 'plan' as const,
-          id: e.id,
-          communityId: e.community_id,
-          communityName: bySlug.get(e.community_id)?.name ?? 'a community',
-          slug: bySlug.get(e.community_id)?.slug ?? '',
-          title: e.title,
-          by: e.author_name,
-          createdAt: e.created_at,
+      ...(
+        (rsvps.data ?? []) as {
+          event_id: string
+          community_id: string
+          event_title: string
+          display_name: string | null
+          created_at: string
+        }[]
+      ).map(
+        (r): Item => ({
+          kind: 'rsvp',
+          id: `${r.event_id}-${r.created_at}`,
+          slug: slugOf(r.community_id),
+          communityName: nameOf(r.community_id),
+          icon: ICON.rsvp,
+          headline: `${r.display_name ?? 'someone'} is pulling up`,
+          detail: r.event_title,
+          createdAt: r.created_at,
+        })
+      ),
+      ...(
+        (members.data ?? []) as { user_id: string; community_id: string; display_name: string; joined_at: string }[]
+      ).map(
+        (m): Item => ({
+          kind: 'member',
+          id: `${m.community_id}-${m.user_id}`,
+          slug: slugOf(m.community_id),
+          communityName: nameOf(m.community_id),
+          icon: ICON.member,
+          headline: m.display_name,
+          detail: 'joined the crew',
+          createdAt: m.joined_at,
+        })
+      ),
+      ...(
+        (leaders.data ?? []) as {
+          user_id: string
+          community_id: string
+          display_name: string
+          role_changed_at: string
+        }[]
+      ).map(
+        (l): Item => ({
+          kind: 'leader',
+          id: `${l.community_id}-${l.user_id}`,
+          slug: slugOf(l.community_id),
+          communityName: nameOf(l.community_id),
+          icon: ICON.leader,
+          headline: `${l.display_name} is now the leader`,
+          detail: 'leadership changed',
+          createdAt: l.role_changed_at,
+        })
+      ),
+      ...(
+        (profiles.data ?? []) as {
+          user_id: string
+          community_id: string
+          display_name: string
+          profile_updated_at: string
+        }[]
+      ).map(
+        (p): Item => ({
+          kind: 'profile',
+          id: `${p.community_id}-${p.user_id}-${p.profile_updated_at}`,
+          slug: slugOf(p.community_id),
+          communityName: nameOf(p.community_id),
+          icon: ICON.profile,
+          headline: p.display_name,
+          detail: 'updated their profile',
+          createdAt: p.profile_updated_at,
+        })
+      ),
+      ...((settings.data ?? []) as { id: string; name: string; updated_at: string }[]).map(
+        (c): Item => ({
+          kind: 'settings',
+          id: c.id,
+          slug: slugOf(c.id),
+          communityName: c.name,
+          icon: ICON.settings,
+          headline: 'community settings changed',
+          detail: c.name,
+          createdAt: c.updated_at,
         })
       ),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -191,15 +339,15 @@ export default function NotificationBell({
                     {items.map((item) => (
                       <li key={`${item.kind}-${item.id}`}>
                         <Link
-                          href={item.kind === 'message' ? `/?c=${item.slug}` : `/c/${item.slug}`}
+                          href={item.kind === 'plan' || item.kind === 'rsvp' ? `/c/${item.slug}` : `/?c=${item.slug}`}
                           onClick={() => setOpen(false)}
                           className="block px-3 py-2 hover:bg-paper"
                         >
                           <p className="text-xs text-muted">
-                            {item.kind === 'message' ? '💬 ' : '📋 '}
-                            {item.communityName} · {item.by ?? 'someone'}
+                            {item.icon} {item.communityName}
                           </p>
-                          <p className="truncate text-sm">{item.title}</p>
+                          <p className="truncate text-sm">{item.headline}</p>
+                          <p className="truncate text-xs text-muted">{item.detail}</p>
                         </Link>
                       </li>
                     ))}

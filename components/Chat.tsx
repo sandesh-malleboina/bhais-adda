@@ -152,7 +152,23 @@ export default function Chat({
   }
 
   async function remove(id: string) {
-    await supabase.from('messages').delete().eq('id', id)
+    // Local first, not a wait-for-realtime-to-echo-it-back: the realtime
+    // DELETE event is what lets everyone ELSE watching this chat see it go,
+    // but the person who clicked remove shouldn't depend on that round trip
+    // for their own screen to update.
+    setMessages((prev) => prev.filter((m) => m.id !== id))
+    const { error } = await supabase.from('messages').delete().eq('id', id)
+    if (error) void refetch()
+  }
+
+  async function refetch() {
+    const { data } = await supabase
+      .from('messages_with_author')
+      .select('*')
+      .eq('community_id', communityId)
+      .order('created_at', { ascending: true })
+      .limit(200)
+    if (data) setMessages(data as Message[])
   }
 
   return (
