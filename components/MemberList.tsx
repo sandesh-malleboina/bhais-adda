@@ -44,7 +44,13 @@ export default function MemberList({
   }, [members, meId, query])
 
   return (
-    <div className="flex h-full flex-col">
+    // flex-1 + min-h-0, not h-full: h-full only resolves against an ancestor
+    // with a definite height, and the mobile sheet wrapping this doesn't
+    // reliably have one. flex-1 fills whatever the flex-column parent actually
+    // gives it, and min-h-0 stops this item from refusing to shrink below its
+    // content height — the default flex min-height, which would otherwise
+    // block the list below from ever scrolling.
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-line p-3">
         <input
           value={query}
@@ -53,7 +59,7 @@ export default function MemberList({
           className="w-full rounded-full border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent"
         />
       </div>
-      <ul className="flex-1 divide-y divide-line overflow-y-auto">
+      <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
         {shown.map((member) => (
           <li key={member.user_id}>
             <button
@@ -68,6 +74,9 @@ export default function MemberList({
               </div>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
+                  {member.role === 'leader' ? (
+                    <span aria-label="Leader" title="Leader" className="shrink-0 text-xs leading-none">👑</span>
+                  ) : null}
                   <span className="truncate text-sm font-medium">{member.display_name}</span>
                   {member.user_id === meId ? (
                     <span className="text-[10px] text-accent">you</span>

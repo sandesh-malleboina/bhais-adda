@@ -106,7 +106,7 @@ export default function MemberCard({
             ) : null}
             {member.role === 'leader' ? (
               <span className="rounded-full bg-paper px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                leader
+                👑 leader
               </span>
             ) : null}
             {isOg(member.joined_at, communityCreatedAt) ? (

@@ -79,6 +79,17 @@ body {
   box-shadow: 0 1px 4px rgb(28 25 23 / 0.25);
 }
 
+/* The leader's own pin, worn like a crown rather than badged like the emoji —
+   top-centred so it never collides with the emoji badge sitting bottom-right. */
+.adda-pin .adda-pin-crown {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 15px;
+  line-height: 1;
+}
+
 .leaflet-container {
   font: inherit;
   background: var(--color-line);

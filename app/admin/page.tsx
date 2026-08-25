@@ -295,7 +295,7 @@ function ManageCommunity({
           {loading && members.length === 0
             ? '…'
             : leader
-              ? `led by ${leader.display_name}`
+              ? `led by 👑 ${leader.display_name}`
               : 'no leader yet'}{' '}
           {open ? '· hide' : '· manage'}
         </span>
@@ -318,7 +318,7 @@ function ManageCommunity({
               ) : null}
               {member.role === 'leader' ? (
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
-                  leader
+                  👑 leader
                 </span>
               ) : (
                 <>

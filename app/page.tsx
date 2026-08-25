@@ -203,8 +203,12 @@ function MapView() {
         ) : null}
       </div>
 
-      {/* Roster: a column on desktop, a sheet on mobile */}
-      <aside className="hidden w-80 shrink-0 border-l border-line bg-surface sm:block">
+      {/* Roster: a column on desktop, a sheet on mobile. `sm:flex flex-col`
+          rather than `sm:block`: MemberList's root now sizes itself with
+          flex-1, which only does anything when its immediate parent is a flex
+          container — this aside has a definite height already (stretched by
+          the outer row-flex), it just wasn't flex itself. */}
+      <aside className="hidden w-80 shrink-0 flex-col border-l border-line bg-surface sm:flex">
         <MemberList members={members} meId={userId} myPin={myPin} onPick={pick} />
       </aside>
 
@@ -214,7 +218,14 @@ function MapView() {
           onClick={() => setSheetOpen(false)}
         >
           <div
-            className="animate-sheet absolute inset-x-0 bottom-0 max-h-[70dvh] overflow-hidden rounded-t-2xl bg-surface"
+            // flex + max-h, not a bare max-h block: without an explicit flex
+            // column here, MemberList's `h-full` has no definite height to
+            // resolve against (an absolutely-positioned box with `top: auto`
+            // takes a shrink-to-fit height, not one from max-height), so its
+            // inner `flex-1` list grew to fit every member and this div's own
+            // overflow-hidden silently clipped the tail with no way to scroll
+            // to it. This is why the roster looked stuck on a phone.
+            className="animate-sheet absolute inset-x-0 bottom-0 flex max-h-[70dvh] flex-col overflow-hidden rounded-t-2xl bg-surface"
             onClick={(e) => e.stopPropagation()}
           >
             <MemberList members={members} meId={userId} myPin={myPin} onPick={pick} />

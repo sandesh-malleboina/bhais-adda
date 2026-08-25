@@ -57,6 +57,7 @@ function pinHtml(
   const badge = member.emoji
     ? `<span class="adda-pin-emoji">${escapeHtml(member.emoji)}</span>`
     : ''
+  const crown = member.role === 'leader' ? `<span class="adda-pin-crown">👑</span>` : ''
 
   // Built as separate lists rather than by concatenating fragments of markup.
   // The previous version opened `style="` inside the class fragment and let the
@@ -72,7 +73,7 @@ function pinHtml(
   const style = dropIndex >= 0 ? ` style="--i:${dropIndex};--step:${stagger}ms"` : ''
   const title = `${name}${away ? ' (MIA)' : ''}`
 
-  return `<div class="${classes.join(' ')}"${style} title="${title}">${inner}${badge}</div>`
+  return `<div class="${classes.join(' ')}"${style} title="${title}">${inner}${badge}${crown}</div>`
 }
 
 export default function MapCanvas({

@@ -11,6 +11,7 @@ import {
 } from '@/lib/items'
 import ItemBubbles from './items/ItemBubbles'
 import ItemViewer from './items/ItemViewer'
+import Overlay from './Overlay'
 import {
   linkifyParts,
   prettyDate,
@@ -60,6 +61,7 @@ export default function EventCard({
   // embed stacked inside the card pushed everything below it down the page.
   const [viewing, setViewing] = useState<PlanItem | null>(null)
   const [ghostPanel, setGhostPanel] = useState(false)
+  const [showRoster, setShowRoster] = useState(false)
   const comeBtn = useRef<HTMLButtonElement>(null)
 
   const meta = kindOf(event.kind)
@@ -180,12 +182,12 @@ export default function EventCard({
                   🙋 I&apos;m pulling up
                 </button>
               )}
-              {rsvps.length > 0 ? <ComingFaces rsvps={rsvps} /> : null}
+              {rsvps.length > 0 ? <ComingFaces rsvps={rsvps} onOpen={() => setShowRoster(true)} /> : null}
               {comeError ? <span className="text-xs text-down">{comeError}</span> : null}
             </div>
           ) : rsvps.length > 0 ? (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <ComingFaces rsvps={rsvps} showGhosts />
+              <ComingFaces rsvps={rsvps} showGhosts onOpen={() => setShowRoster(true)} />
               {isAuthor ? (
                 <button onClick={() => setGhostPanel((v) => !v)} className="text-accent hover:underline">
                   {ghostPanel ? 'done' : ghosts.length ? 'edit the ghosts' : 'name the ghosts'}
@@ -249,14 +251,30 @@ export default function EventCard({
           onClose={() => setViewing(null)}
         />
       ) : null}
+      {showRoster ? (
+        <RosterList
+          title={event.title}
+          rsvps={rsvps}
+          showGhosts={past}
+          onClose={() => setShowRoster(false)}
+        />
+      ) : null}
     </article>
   )
 }
 
-function ComingFaces({ rsvps, showGhosts = false }: { rsvps: Rsvp[]; showGhosts?: boolean }) {
+function ComingFaces({
+  rsvps,
+  showGhosts = false,
+  onOpen,
+}: {
+  rsvps: Rsvp[]
+  showGhosts?: boolean
+  onOpen: () => void
+}) {
   const shown = rsvps.slice(0, 6)
   return (
-    <span className="inline-flex items-center gap-1">
+    <button type="button" onClick={onOpen} className="inline-flex items-center gap-1 hover:opacity-80">
       <span className="flex -space-x-1.5">
         {shown.map((r) => (
           <span key={r.user_id} className={`relative rounded-full ring-2 ring-surface ${showGhosts && r.ghosted ? 'opacity-50' : ''}`}
@@ -268,9 +286,48 @@ function ComingFaces({ rsvps, showGhosts = false }: { rsvps: Rsvp[]; showGhosts?
           </span>
         ))}
       </span>
-      <span className="text-xs text-muted">
+      <span className="text-xs text-muted underline decoration-line decoration-dotted underline-offset-2">
         {rsvps.length} locked in{rsvps.length > shown.length ? ` (+${rsvps.length - shown.length})` : ''}
       </span>
-    </span>
+    </button>
+  )
+}
+
+/**
+ * Who's actually coming — the names behind the "N locked in" stack. No query of
+ * its own: `rsvps` is the same array the card already loaded, this just shows
+ * all of it instead of the six-avatar preview.
+ */
+function RosterList({
+  title,
+  rsvps,
+  showGhosts,
+  onClose,
+}: {
+  title: string
+  rsvps: Rsvp[]
+  showGhosts: boolean
+  onClose: () => void
+}) {
+  return (
+    <Overlay onClose={onClose} width="sm:max-w-sm">
+      <div className="flex items-baseline gap-3 px-4 pb-2 pt-3">
+        <h2 className="min-w-0 flex-1 truncate font-semibold">who&apos;s coming — {title}</h2>
+        <button onClick={onClose} aria-label="Close" className="rounded-full px-2 py-1 text-muted hover:bg-paper">
+          ✕
+        </button>
+      </div>
+      <ul className="max-h-[60dvh] overflow-y-auto px-2 pb-3">
+        {rsvps.map((r) => (
+          <li key={r.user_id} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5">
+            <Avatar profile={r} size={28} />
+            <span className={`min-w-0 flex-1 truncate text-sm ${showGhosts && r.ghosted ? 'text-muted line-through' : ''}`}>
+              {r.display_name ?? 'someone'}
+            </span>
+            {showGhosts && r.ghosted ? <span aria-hidden className="text-sm">👻</span> : null}
+          </li>
+        ))}
+      </ul>
+    </Overlay>
   )
 }
