@@ -1,6 +1,7 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import { supabase } from '@/lib/supabase/browser'
 import { useRefetchOnFocus } from '@/lib/hooks'
 import type { MyCommunity } from '@/lib/types'
@@ -15,6 +16,9 @@ type Item = {
   by: string | null
   createdAt: string
 }
+
+const PANEL_WIDTH = 320
+const MARGIN = 12
 
 /**
  * What's new since you last looked — new chat messages and new plans, across
@@ -37,6 +41,10 @@ export default function NotificationBell({
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Item[] | null>(null)
+  // Fixed-position coordinates for the portalled panel, computed from the
+  // button's real on-screen position — see the button's onClick.
+  const [pos, setPos] = useState({ top: 0, left: 0, width: PANEL_WIDTH })
+  const buttonRef = useRef<HTMLButtonElement>(null)
 
   const communityIds = communities.map((c) => c.id)
   const bySlug = new Map(communities.map((c) => [c.id, c]))
@@ -71,6 +79,18 @@ export default function NotificationBell({
 
   async function toggle() {
     const next = !open
+    if (next && buttonRef.current) {
+      // Computed fresh at open time, not tracked continuously: the dropdown
+      // is short-lived and closes on any outside tap, so there's nothing to
+      // reposition for. Clamped so a bell near the right edge on a phone
+      // never pushes the panel off either side of a narrow viewport — the
+      // bug that prompted this: right-0 with a flat 320px width ran the
+      // panel's left edge straight off-screen on mobile portrait.
+      const rect = buttonRef.current.getBoundingClientRect()
+      const width = Math.min(PANEL_WIDTH, window.innerWidth - MARGIN * 2)
+      const left = Math.min(Math.max(MARGIN, rect.right - width), window.innerWidth - width - MARGIN)
+      setPos({ top: rect.bottom + 8, left, width })
+    }
     setOpen(next)
     if (!next || communityIds.length === 0) return
 
@@ -130,6 +150,7 @@ export default function NotificationBell({
   return (
     <div className="relative">
       <button
+        ref={buttonRef}
         onClick={() => void toggle()}
         aria-label={count > 0 ? `Notifications — ${count} new` : 'Notifications'}
         className="relative grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink"
@@ -146,37 +167,49 @@ export default function NotificationBell({
         ) : null}
       </button>
 
-      {open ? (
-        <>
-          <div className="fixed inset-0 z-[690]" onClick={() => setOpen(false)} />
-          <div className="animate-sheet absolute right-0 top-10 z-[700] max-h-[70dvh] w-80 overflow-y-auto rounded-card border border-line bg-surface shadow-lg">
-            <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted">what&apos;s new</p>
-            {items === null ? (
-              <p className="p-4 text-sm text-muted">loading…</p>
-            ) : items.length === 0 ? (
-              <p className="p-4 text-sm text-muted">nothing new since last time</p>
-            ) : (
-              <ul className="divide-y divide-line pb-1">
-                {items.map((item) => (
-                  <li key={`${item.kind}-${item.id}`}>
-                    <Link
-                      href={item.kind === 'message' ? `/?c=${item.slug}` : `/c/${item.slug}`}
-                      onClick={() => setOpen(false)}
-                      className="block px-3 py-2 hover:bg-paper"
-                    >
-                      <p className="text-xs text-muted">
-                        {item.kind === 'message' ? '💬 ' : '📋 '}
-                        {item.communityName} · {item.by ?? 'someone'}
-                      </p>
-                      <p className="truncate text-sm">{item.title}</p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      ) : null}
+      {open
+        ? createPortal(
+            <>
+              {/* Portalled to <body>: the header this button lives in sets
+                  backdrop-blur, which makes it the containing block for any
+                  position:fixed descendant — a plain `fixed inset-0` nested
+                  inside it only ever covered the 56px header bar, not the
+                  page, which is why tapping the map or anywhere below the
+                  header never reached this and closed the panel. */}
+              <div className="fixed inset-0 z-[690]" onClick={() => setOpen(false)} />
+              <div
+                className="animate-sheet fixed z-[700] max-h-[70dvh] overflow-y-auto rounded-card border border-line bg-surface shadow-lg"
+                style={{ top: pos.top, left: pos.left, width: pos.width }}
+              >
+                <p className="px-3 pb-1 pt-3 text-xs font-medium text-muted">what&apos;s new</p>
+                {items === null ? (
+                  <p className="p-4 text-sm text-muted">loading…</p>
+                ) : items.length === 0 ? (
+                  <p className="p-4 text-sm text-muted">nothing new since last time</p>
+                ) : (
+                  <ul className="divide-y divide-line pb-1">
+                    {items.map((item) => (
+                      <li key={`${item.kind}-${item.id}`}>
+                        <Link
+                          href={item.kind === 'message' ? `/?c=${item.slug}` : `/c/${item.slug}`}
+                          onClick={() => setOpen(false)}
+                          className="block px-3 py-2 hover:bg-paper"
+                        >
+                          <p className="text-xs text-muted">
+                            {item.kind === 'message' ? '💬 ' : '📋 '}
+                            {item.communityName} · {item.by ?? 'someone'}
+                          </p>
+                          <p className="truncate text-sm">{item.title}</p>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>,
+            document.body
+          )
+        : null}
     </div>
   )
 }
