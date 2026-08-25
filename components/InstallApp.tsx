@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useInstallable } from '@/lib/installable'
 
 /**
  * "Install this as an app."
@@ -16,68 +17,44 @@ import { useEffect, useState } from 'react'
  *
  * Desktop Safari on macOS is its own case again: it installs via File → Add to
  * Dock, also not scriptable, so it gets the same instructional treatment.
+ *
+ * The platform detection itself lives in lib/installable.ts — the onboarding
+ * deck's last card needs the same answer, to decide whether there's an
+ * install choice worth presenting at all before it renders one.
+ *
+ * `beforeinstallprompt` only ever fires once per page load, and only
+ * listeners already attached at that moment see it. Wherever this button
+ * might render alongside another consumer of the same event — the header
+ * icon and the onboarding deck's last card both live under `AppShell` at
+ * once — the caller must pass its single shared `useInstallable()` result
+ * down as `installable`, or whichever instance mounts second (the deck,
+ * conditionally) misses the event and stays stuck hidden forever. Called
+ * standalone (the landing page, before sign-in, is the only listener around)
+ * it's safe to omit and let this component track its own.
  */
-
-type Mode = 'hidden' | 'prompt' | 'ios' | 'mac-safari'
-
-type InstallEvent = Event & { prompt: () => Promise<void> }
-
-function alreadyInstalled(): boolean {
-  if (window.matchMedia('(display-mode: standalone)').matches) return true
-  // iOS Safari's own non-standard flag, still the only signal there.
-  return Boolean((window.navigator as unknown as { standalone?: boolean }).standalone)
-}
-
-function detectFallback(): Mode {
-  const ua = window.navigator.userAgent
-  const isIOS = /iPad|iPhone|iPod/.test(ua) ||
-    // iPadOS 13+ reports as a Mac; the touch points give it away.
-    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  if (isIOS) return 'ios'
-  const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR/.test(ua)
-  if (isSafari && /Macintosh/.test(ua)) return 'mac-safari'
-  return 'hidden'
-}
-
-export default function InstallApp({ tone = 'light' }: { tone?: 'light' | 'plain' }) {
-  const [mode, setMode] = useState<Mode>('hidden')
-  const [event, setEvent] = useState<InstallEvent | null>(null)
+export default function InstallApp({
+  tone = 'light',
+  installable,
+}: {
+  tone?: 'light' | 'plain' | 'icon'
+  installable?: ReturnType<typeof useInstallable>
+}) {
+  const own = useInstallable()
+  const { mode, event, setEvent, setMode } = installable ?? own
   const [showHow, setShowHow] = useState(false)
-
-  useEffect(() => {
-    if (alreadyInstalled()) return
-
-    const onPrompt = (e: Event) => {
-      // Chromium shows its own mini-infobar otherwise; we want our button to be
-      // the single entry point.
-      e.preventDefault()
-      setEvent(e as InstallEvent)
-      setMode('prompt')
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-
-    // If the event never arrives we may still be on a browser that installs by
-    // hand. Give Chromium a moment to fire first so we don't flash the wrong UI.
-    const timer = setTimeout(() => {
-      setMode((current) => (current === 'prompt' ? current : detectFallback()))
-    }, 1200)
-
-    const onInstalled = () => setMode('hidden')
-    window.addEventListener('appinstalled', onInstalled)
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-      clearTimeout(timer)
-    }
-  }, [])
 
   if (mode === 'hidden') return null
 
   const chip =
     tone === 'light'
       ? 'rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-paper'
-      : 'rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:bg-paper hover:text-ink'
+      : tone === 'plain'
+        ? 'rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:bg-paper hover:text-ink'
+        // Matches the header's other circular controls (the bell, "?", theme
+        // toggle) — a labeled pill reads fine standing alone on the landing
+        // page, but crowds a row of otherwise icon-only 32px buttons.
+        : 'grid size-8 place-items-center rounded-full border border-line text-base text-muted transition-colors hover:border-accent hover:text-accent'
+  const label = tone === 'icon' ? '📲' : '📲 install the app'
 
   if (mode === 'prompt') {
     return (
@@ -91,9 +68,11 @@ export default function InstallApp({ tone = 'light' }: { tone?: 'light' | 'plain
           setEvent(null)
           setMode('hidden')
         }}
+        aria-label="Install the app"
+        title="Install the app"
         className={chip}
       >
-        📲 install the app
+        {label}
       </button>
     )
   }
@@ -105,8 +84,13 @@ export default function InstallApp({ tone = 'light' }: { tone?: 'light' | 'plain
 
   return (
     <span className="relative inline-block">
-      <button onClick={() => setShowHow((v) => !v)} className={chip}>
-        📲 install the app
+      <button
+        onClick={() => setShowHow((v) => !v)}
+        aria-label="Install the app"
+        title="Install the app"
+        className={chip}
+      >
+        {label}
       </button>
       {showHow ? (
         <span className="animate-rise absolute bottom-full left-0 z-[700] mb-2 block w-64 rounded-card border border-line bg-surface p-3 text-left shadow-lg">

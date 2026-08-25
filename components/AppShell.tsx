@@ -11,10 +11,12 @@ import {
   useProfile,
   useSession,
 } from '@/lib/hooks'
+import { useInstallable } from '@/lib/installable'
 import { hasSeenLocally, markSeenLocally } from '@/lib/onboarding'
 import { isProfileComplete } from '@/lib/profile'
 import type { MyCommunity, Profile } from '@/lib/types'
 import CommunitySwitcher from './CommunitySwitcher'
+import InstallApp from './InstallApp'
 import NotificationBell from './NotificationBell'
 import OnboardingDeck from './onboarding/OnboardingDeck'
 import { FullPage } from './Spinner'
@@ -85,6 +87,10 @@ export default function AppShell({
   useEffect(() => {
     if (user) setLocalSeen(hasSeenLocally(user.id))
   }, [user])
+  // Single shared instance — the header icon and the onboarding deck's last
+  // card both need to react to the same `beforeinstallprompt` event, and
+  // that event only ever fires once per page load. See InstallApp.tsx.
+  const installable = useInstallable()
 
   // Resolve which community is active: the page's own slug wins, then ?c=,
   // then whatever was used last, then simply the first one.
@@ -161,6 +167,7 @@ export default function AppShell({
           onSelectCommunity={selectSlug}
           reloadProfile={reloadProfile}
           onHelp={() => setHelpOpen(true)}
+          installable={installable}
         />
         <main className="flex-1 pb-14 sm:pb-0">
           {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
@@ -168,7 +175,12 @@ export default function AppShell({
         <BottomNav communities={communities} activeSlug={slug} isAdmin={isAdmin} />
       </div>
       {needsOnboarding || helpOpen ? (
-        <OnboardingDeck userId={user.id} dismissible={!needsOnboarding} onClose={closeDeck} />
+        <OnboardingDeck
+          userId={user.id}
+          dismissible={!needsOnboarding}
+          onClose={closeDeck}
+          installable={installable}
+        />
       ) : null}
     </AddaContext.Provider>
   )
@@ -183,6 +195,7 @@ function NavBar({
   onSelectCommunity,
   reloadProfile,
   onHelp,
+  installable,
 }: {
   userId: string
   profile: Profile | null
@@ -192,6 +205,7 @@ function NavBar({
   onSelectCommunity: (slug: string) => void
   reloadProfile: () => Promise<void>
   onHelp: () => void
+  installable: ReturnType<typeof useInstallable>
 }) {
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
@@ -260,6 +274,10 @@ function NavBar({
         >
           ?
         </button>
+
+        {/* Self-hides once installed, or on a browser with no install path at
+            all — nothing extra needed to satisfy "not there if downloaded". */}
+        <InstallApp tone="icon" installable={installable} />
 
         <ThemeToggle />
 

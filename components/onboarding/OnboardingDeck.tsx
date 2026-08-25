@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import InstallApp from '../InstallApp'
+import type { useInstallable } from '@/lib/installable'
 import { supabase } from '@/lib/supabase/browser'
 import { CARDS } from './cards'
 
@@ -25,16 +27,21 @@ export default function OnboardingDeck({
   userId,
   dismissible,
   onClose,
+  installable,
 }: {
   userId: string
   dismissible: boolean
   onClose: () => void
+  /** AppShell's single shared useInstallable() instance — see InstallApp.tsx
+   *  for why this can't just be called again in here. */
+  installable: ReturnType<typeof useInstallable>
 }) {
   const [mounted, setMounted] = useState(false)
   const [index, setIndex] = useState(0)
   const [finishing, setFinishing] = useState(false)
   const dragStart = useRef<number | null>(null)
   const [dragX, setDragX] = useState(0)
+  const installMode = installable.mode
 
   useEffect(() => {
     setMounted(true)
@@ -156,13 +163,31 @@ export default function OnboardingDeck({
               />
             ))}
           </div>
-          <button
-            onClick={advance}
-            disabled={finishing}
-            className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
-          >
-            {isLast ? "let's go" : 'next'}
-          </button>
+          {isLast && installMode !== 'hidden' ? (
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => void finish()}
+                disabled={finishing}
+                className="text-sm text-muted hover:text-ink disabled:opacity-60"
+              >
+                skip for now
+              </button>
+              {/* Doesn't close the deck on its own — installing pops a native
+                  prompt (Chromium) or a "here's how" popover (iOS/Safari),
+                  and closing out from under either would be worse than
+                  leaving "skip for now" right there to finish once they're
+                  done with it. */}
+              <InstallApp tone="light" installable={installable} />
+            </div>
+          ) : (
+            <button
+              onClick={advance}
+              disabled={finishing}
+              className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {isLast ? "let's go" : 'next'}
+            </button>
+          )}
         </div>
       </div>
     </div>,

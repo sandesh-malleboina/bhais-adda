@@ -275,7 +275,13 @@ export const CARDS: Card[] = [
   // 11 — feedback + greeting, last
   {
     title: 'that’s the whole app',
-    body: <>it&rsquo;s down there on scenes, always. if something&rsquo;s missing or annoying, say so &mdash; see you out there 👋</>,
+    body: (
+      <>
+        it&rsquo;s down there on scenes, always. if something&rsquo;s missing or annoying,
+        say so &mdash; you can install this as an app anytime from the button up top, too.
+        see you out there 👋
+      </>
+    ),
     visual: (
       <div className={frame}>
         <p className="mb-2 text-xs font-semibold">💡 this community needs a feature?</p>
