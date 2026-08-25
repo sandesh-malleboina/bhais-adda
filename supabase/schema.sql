@@ -966,3 +966,58 @@ create policy notes_own_all on public.notes for all to authenticated
   with check (user_id = auth.uid());
 
 revoke all on public.notes from anon;
+
+-- ============================================================================
+-- Migration 008 — one live chat per community, and the read marker for it.
+--
+-- RLS copied straight from `events`: any member reads and posts, an author or
+-- a leader (or super admin) can remove a message. Realtime is added so the
+-- chat sheet sees a new message the moment it lands, not on next reload —
+-- the first table in this app that streams.
+-- ============================================================================
+
+create table if not exists public.messages (
+  id           uuid primary key default gen_random_uuid(),
+  community_id uuid not null references public.communities on delete cascade,
+  author_id    uuid references auth.users on delete set null,
+  body         text not null check (char_length(body) between 1 and 500),
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists idx_messages_community on public.messages (community_id, created_at desc);
+
+alter table public.messages enable row level security;
+grant select, insert, delete on public.messages to authenticated;
+
+drop policy if exists messages_read on public.messages;
+create policy messages_read on public.messages for select to authenticated
+  using (public.is_member(community_id) or public.is_app_admin());
+
+drop policy if exists messages_insert on public.messages;
+create policy messages_insert on public.messages for insert to authenticated
+  with check (public.is_member(community_id) and author_id = auth.uid());
+
+drop policy if exists messages_delete on public.messages;
+create policy messages_delete on public.messages for delete to authenticated
+  using (author_id = auth.uid() or public.is_leader(community_id) or public.is_app_admin());
+
+create or replace view public.messages_with_author
+with (security_invoker = true) as
+select m.*, p.display_name as author_name, p.avatar_url as author_avatar
+from public.messages m
+left join public.profiles p on p.id = m.author_id;
+
+grant select on public.messages_with_author to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+  ) then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+end $$;
+
+alter table public.profiles
+  add column if not exists notifications_seen_at timestamptz not null default now();

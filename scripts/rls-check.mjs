@@ -510,6 +510,65 @@ try {
     `saw ${superSees.data?.length ?? 0} rows`
   )
 
+  console.log('\nChat (member-only, live, and a leader can moderate):')
+
+  // By now Erin has been handed leadership of addaB and Bob is a plain member
+  // there (see the leadership section above) — the roles this section needs
+  // for exactly the reverse of who could do what before the handover. Dave
+  // never successfully joined anything (every invite he tried was already
+  // used, expired or revoked), so he is a clean outsider to test against.
+  const asDave = await signedInClient(dave)
+
+  const bobPosts = await asBob2
+    .from('messages')
+    .insert({ community_id: addaB.id, author_id: bob.id, body: 'evening, who is in' })
+  check('a member can post in their own community\u2019s chat', !bobPosts.error, bobPosts.error?.message ?? '')
+
+  const daveReads = await asDave.from('messages').select('id').eq('community_id', addaB.id)
+  check(
+    "an outsider cannot read a community's chat",
+    (daveReads.data ?? []).length === 0,
+    `saw ${daveReads.data?.length ?? 0} rows`
+  )
+
+  const daveWrites = await asDave
+    .from('messages')
+    .insert({ community_id: addaB.id, author_id: dave.id, body: 'sneaking in' })
+  check("an outsider cannot post into a community's chat", Boolean(daveWrites.error), 'insert succeeded')
+
+  const spoofed = await asDave
+    .from('messages')
+    .insert({ community_id: addaB.id, author_id: bob.id, body: 'pretending to be bob' })
+  check('cannot post as someone else (author_id spoof)', Boolean(spoofed.error), 'insert succeeded')
+
+  async function messageCount(body) {
+    const { count } = await db
+      .from('messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('community_id', addaB.id)
+      .eq('body', body)
+    return count ?? 0
+  }
+
+  const erinDeletesBob = await asErin2.from('messages').delete().eq('community_id', addaB.id).eq('body', 'evening, who is in')
+  check(
+    "the leader can remove another member's message",
+    (await messageCount('evening, who is in')) === 0,
+    erinDeletesBob.error ? erinDeletesBob.error.message : 'row still there'
+  )
+
+  const erinPosts = await asErin2
+    .from('messages')
+    .insert({ community_id: addaB.id, author_id: erin.id, body: 'cleaned that up' })
+  check('the leader can post too', !erinPosts.error, erinPosts.error?.message ?? '')
+
+  await asBob2.from('messages').delete().eq('community_id', addaB.id).eq('body', 'cleaned that up')
+  check(
+    "a plain member cannot remove the leader's message",
+    (await messageCount('cleaned that up')) === 1,
+    'row was deleted'
+  )
+
   console.log('\nAfter joining, Bob’s community becomes visible (the happy path still works):')
   const afterJoin = await asAlice.from('events').select('id, title')
   check(

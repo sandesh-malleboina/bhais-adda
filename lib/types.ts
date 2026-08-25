@@ -13,6 +13,12 @@ export type Profile = {
   lng: number | null
   area_label: string | null
   away_until: string | null
+  /**
+   * When this account last opened the notification bell. Undefined before
+   * migration 008 runs — treat that as "everything is new" is wrong here, so
+   * callers fall back to `created_at` (nothing before signup can be new).
+   */
+  notifications_seen_at?: string
   created_at: string
   updated_at: string
 }
@@ -116,4 +122,15 @@ export type Ghoster = {
   display_name: string | null
   avatar_url: string | null
   ghost_count: number
+}
+
+/** A row of `messages_with_author` — one line in a community's chat. */
+export type Message = {
+  id: string
+  community_id: string
+  author_id: string | null
+  body: string
+  created_at: string
+  author_name: string | null
+  author_avatar: string | null
 }

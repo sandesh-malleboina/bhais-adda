@@ -107,11 +107,22 @@ const notes = report('your notes — only when the pad is opened', [
   await measure('notes (one row)', 'notes?select=body&limit=1'),
 ])
 
+// Chat's live updates arrive over a WebSocket, not this REST cost — this is
+// only the one-time backfill a sheet loads on open. Realtime's own footprint
+// isn't in Supabase's egress metering the way these queries are.
+const chat = report('the group chat — only when the sheet is opened', [
+  await measure(
+    'messages (last 200, on open)',
+    `messages_with_author?select=*&community_id=eq.${community.id}&order=created_at.desc&limit=200`
+  ),
+])
+
 const session = shell + map + board
 const kb = (b) => (b / 1024).toFixed(1)
 console.log(`one session, map only:        ${kb(shell + map)} kB gzipped`)
 console.log(`one session, map + board:     ${kb(session)} kB gzipped`)
-console.log(`  … and opening the notes:   ${kb(session + notes)} kB gzipped\n`)
+console.log(`  … and opening the notes:   ${kb(session + notes)} kB gzipped`)
+console.log(`  … and opening the chat:    ${kb(session + chat)} kB gzipped\n`)
 
 // The free-tier arithmetic. Egress is the only Supabase limit this app can
 // plausibly reach; the assumption is stated so it can be argued with.

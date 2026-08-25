@@ -2,6 +2,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell, { useAdda } from '@/components/AppShell'
+import Chat from '@/components/Chat'
 import CommunitySettings from '@/components/CommunitySettings'
 import InviteModal from '@/components/InviteModal'
 import MemberCard from '@/components/MemberCard'
@@ -43,6 +44,7 @@ function MapView() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
   const load = useCallback(async () => {
     if (!selected) return
@@ -144,6 +146,17 @@ function MapView() {
           <div className="flex items-center gap-2">
             <Notes userId={userId} />
             <button
+              onClick={() => setChatOpen(true)}
+              aria-label="Group chat"
+              title="The group chat"
+              className="pointer-events-auto grid size-8 place-items-center rounded-full border border-line bg-surface/95 shadow-sm backdrop-blur transition-colors hover:border-accent hover:text-accent"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 5.5h16v11H9l-4 3.5v-3.5H4z" />
+              </svg>
+            </button>
+            <button
               onClick={() => setSheetOpen(true)}
               className="pointer-events-auto rounded-full border border-line bg-surface/95 px-3 py-1.5 text-sm shadow-sm backdrop-blur sm:hidden"
             >
@@ -242,6 +255,16 @@ function MapView() {
           community={selected}
           onSaved={reloadCommunities}
           onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
+
+      {chatOpen ? (
+        <Chat
+          communityId={selected.id}
+          meId={userId}
+          members={members}
+          canModerate={canLead}
+          onClose={() => setChatOpen(false)}
         />
       ) : null}
     </div>

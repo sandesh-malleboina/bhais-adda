@@ -14,6 +14,7 @@ import {
 import { isProfileComplete } from '@/lib/profile'
 import type { MyCommunity, Profile } from '@/lib/types'
 import CommunitySwitcher from './CommunitySwitcher'
+import NotificationBell from './NotificationBell'
 import { FullPage } from './Spinner'
 import ThemeToggle from './ThemeToggle'
 
@@ -132,11 +133,13 @@ export default function AppShell({
     <AddaContext.Provider value={ctx}>
       <div className="flex min-h-dvh flex-col">
         <NavBar
+          userId={user.id}
           profile={profile}
           communities={communities}
           activeSlug={slug}
           isAdmin={isAdmin}
           onSelectCommunity={selectSlug}
+          reloadProfile={reloadProfile}
         />
         <main className="flex-1 pb-14 sm:pb-0">
           {noCommunities && !allowNoCommunity ? <NoInviteYet email={ctx.email} /> : children}
@@ -148,17 +151,21 @@ export default function AppShell({
 }
 
 function NavBar({
+  userId,
   profile,
   communities,
   activeSlug,
   isAdmin,
   onSelectCommunity,
+  reloadProfile,
 }: {
+  userId: string
   profile: Profile | null
   communities: MyCommunity[]
   activeSlug: string | null
   isAdmin: boolean
   onSelectCommunity: (slug: string) => void
+  reloadProfile: () => Promise<void>
 }) {
   const pathname = usePathname()
   const boardSlug = activeSlug ?? communities[0]?.slug ?? null
@@ -209,6 +216,13 @@ function NavBar({
             </Link>
           ))}
         </nav>
+
+        <NotificationBell
+          userId={userId}
+          communities={communities}
+          seenAt={profile?.notifications_seen_at ?? profile?.created_at ?? new Date(0).toISOString()}
+          onSeen={() => void reloadProfile()}
+        />
 
         <ThemeToggle />
 
