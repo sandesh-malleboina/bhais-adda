@@ -89,6 +89,13 @@ export default function MapCanvas({
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
   const markers = useRef(new Map<string, L.Marker>())
+  // What each marker's icon last rendered as (html + anchor), so a refetch
+  // that changes nothing about a person skips setIcon entirely — Leaflet's
+  // setIcon always swaps the icon's DOM node internally, even when called
+  // with equivalent content, so "only call it for markers that actually
+  // changed" is the difference between zero DOM churn and a full icon-node
+  // replacement for every single pin on every refetch.
+  const iconSignature = useRef(new Map<string, string>())
   const fittedFor = useRef<string | null>(null)
   const dropTimer = useRef<number | null>(null)
   // frame() is called both from the marker effect and from the resize observer,
@@ -138,6 +145,14 @@ export default function MapCanvas({
   // Kept in a ref so the init effect never needs to re-run when the parent re-renders.
   const select = useRef(onSelect)
   select.current = onSelect
+  // A marker's click handler is attached once, when the marker is first
+  // created — reconciling markers on every refetch means most markers live
+  // across many renders without their listener ever being touched again. If
+  // that listener closed over this render's `members`, a marker created three
+  // refetches ago would open a card frozen at whatever status/emoji/pin the
+  // person had back then. Reading through a ref keeps every click current.
+  const membersRef = useRef(members)
+  membersRef.current = members
 
   useEffect(() => {
     if (!holder.current || map.current) return
@@ -196,6 +211,7 @@ export default function MapCanvas({
       map.current = null
       layer.current = null
       markers.current.clear()
+      iconSignature.current.clear()
       tiles.current = null
     }
     // Intentionally once: center/zoom are only the *initial* view.
@@ -208,43 +224,91 @@ export default function MapCanvas({
   // flash of empty grid.
   useEffect(() => onThemeChange((theme) => tiles.current?.setUrl(TILES[theme])), [])
 
-  // Rebuild markers whenever the roster changes.
+  // Reconcile markers whenever the roster changes — update or add or remove,
+  // never tear the whole layer down and rebuild it. That used to be exactly
+  // what happened here on every single refetch (clearLayers() then recreate
+  // every marker from scratch), and useRefetchOnFocus re-fetches members on
+  // every focus/visibility change — which includes switching back to this
+  // page from another one in the app, or back to the browser/PWA from another
+  // app on a phone. Nearly every refetch returns the same people in the same
+  // places, so that was a full wipe-and-redraw of the whole map for no actual
+  // change — fine on a desktop GPU, a visible flash/flicker on a phone. It
+  // read as "the pins don't drop smoothly after switching pages" because
+  // there was no drop at all, just every pin vanishing and reappearing at
+  // once, with no animation the second time (see alreadyDropped below).
   useEffect(() => {
     const instance = map.current
     const group = layer.current
     if (!instance || !group) return
 
-    group.clearLayers()
-    markers.current.clear()
-
     const pinned = members.filter(hasPin)
     const offsets = fanOutOffsets(pinned)
-    const dropThem = !alreadyDropped.has(fitKey) && pinned.length > 0
-    if (dropThem) alreadyDropped.add(fitKey)
+    const pinnedIds = new Set(pinned.map((m) => m.user_id))
+
+    // Gone: left the community, or cleared their pin.
+    for (const [id, marker] of markers.current) {
+      if (!pinnedIds.has(id)) {
+        group.removeLayer(marker)
+        markers.current.delete(id)
+        iconSignature.current.delete(id)
+      }
+    }
+
+    // The full staggered cascade plays once per community, the first time it
+    // has anyone to show — same rule as before, just no longer reset by a
+    // rebuild that wasn't actually a first appearance.
+    const isFirstBuild = markers.current.size === 0 && !alreadyDropped.has(fitKey)
+    const dropAll = isFirstBuild && pinned.length > 0
+    if (dropAll) alreadyDropped.add(fitKey)
     // Keep the whole cascade inside roughly 900ms: generous gaps for a small
     // group, tighter ones for a crowd, never so tight it stops reading as a
     // cascade.
     const stagger = Math.max(18, Math.min(70, Math.round(900 / Math.max(pinned.length, 1))))
+    let anyAnimated = dropAll
 
     pinned.forEach((member, index) => {
       const [dx, dy] = offsets.get(index) ?? [0, 0]
-      const marker = L.marker([member.lat as number, member.lng as number], {
-        icon: L.divIcon({
-          className: '',
-          html: pinHtml(member, member.user_id === meId, dropThem ? index : -1, stagger),
-          iconSize: [44, 44],
-          // Shifting the anchor moves the icon only; the latlng stays exact.
-          iconAnchor: [22 - dx, 22 - dy],
-        }),
-        riseOnHover: true,
-        keyboard: false,
-      })
-      marker.on('click', (event) => {
-        L.DomEvent.stopPropagation(event)
-        select.current(member)
-      })
-      marker.addTo(group)
-      markers.current.set(member.user_id, marker)
+      const latlng: L.LatLngExpression = [member.lat as number, member.lng as number]
+      const existing = markers.current.get(member.user_id)
+      // A pin appearing after the community's first build is genuinely new —
+      // someone just dropped a pin or just joined — so it still gets a single
+      // drop of its own, just not staggered against a roster it isn't part of.
+      const isNewAfterFirstBuild = !existing && !dropAll
+      if (isNewAfterFirstBuild) anyAnimated = true
+      const dropIndex = dropAll ? index : isNewAfterFirstBuild ? 0 : -1
+      const html = pinHtml(member, member.user_id === meId, dropIndex, stagger)
+      // The anchor shift is layout, not markup, so it isn't in `html` — has
+      // to join the signature separately or a pin sliding to a new fan-out
+      // slot around a growing cluster wouldn't be noticed.
+      const signature = `${html}|${dx},${dy}`
+
+      if (existing) {
+        existing.setLatLng(latlng)
+        if (iconSignature.current.get(member.user_id) !== signature) {
+          existing.setIcon(
+            L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22 - dx, 22 - dy] })
+          )
+          iconSignature.current.set(member.user_id, signature)
+        }
+      } else {
+        const marker = L.marker(latlng, {
+          icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22 - dx, 22 - dy] }),
+          riseOnHover: true,
+          keyboard: false,
+        })
+        // Looks up the current roster on every click rather than closing over
+        // this render's `member` — a marker that outlives one refetch would
+        // otherwise keep opening a card with whatever status/emoji/pin the
+        // person had the moment their marker was first created.
+        marker.on('click', (event) => {
+          L.DomEvent.stopPropagation(event)
+          const current = membersRef.current.find((m) => m.user_id === member.user_id) ?? member
+          select.current(current)
+        })
+        marker.addTo(group)
+        markers.current.set(member.user_id, marker)
+        iconSignature.current.set(member.user_id, signature)
+      }
     })
 
     // Safety net. The entrance uses backwards fill, which holds a pin at the
@@ -254,8 +318,8 @@ export default function MapCanvas({
     // currentTime frozen at 0, pins invisible. So once the cascade has had its
     // time, drop the class outright; the base state is a fully visible pin, so
     // the worst case becomes a missing animation rather than a missing person.
-    if (dropThem) {
-      const total = pinned.length * stagger + 500
+    if (anyAnimated) {
+      const total = (dropAll ? pinned.length * stagger : 0) + 500
       const holderEl = holder.current
       const settle = window.setTimeout(() => {
         holderEl?.querySelectorAll('.adda-drop').forEach((el) => el.classList.remove('adda-drop'))
