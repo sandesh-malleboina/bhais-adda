@@ -124,3 +124,7 @@ npm run measure     # what one session costs, against your own data
 ```
 
 Design notes and the original product spec live in [docs/SPEC.md](docs/SPEC.md).
+
+## Designs
+
+`designs/` holds three design pages made for the app before and during the build: `landing/`, `gen-z-pass/` and `motion-lab/`. Each is one self-contained HTML file.

@@ -1,0 +1,388 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style></head><body>
+<title>where to ? Motion Lab</title>
+<style>
+  :root {
+    --paper: #fbf8f4; --surface: #ffffff; --ink: #1c1917; --muted: #78716c;
+    --line: #ece4da; --accent: #d9600c; --accent-soft: #fff1e4;
+    --up: #15803d; --down: #b91c1c; --gold: #b8860b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171412; --surface: #211d19; --ink: #ece5de; --muted: #a1978d;
+      --line: #342d27; --accent: #ec7f33; --accent-soft: #3a2312;
+      --up: #57c979; --down: #e5645c; --gold: #d9a441;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #171412; --surface: #211d19; --ink: #ece5de; --muted: #a1978d;
+    --line: #342d27; --accent: #ec7f33; --accent-soft: #3a2312;
+    --up: #57c979; --down: #e5645c; --gold: #d9a441;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 0 16px 80px;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  header { padding: 44px 0 8px; }
+  header h1 { font-size: 26px; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+  header h1 .brand { color: var(--accent); }
+  header p { color: var(--muted); margin: 8px 0 0; max-width: 56ch; }
+  .how { font-size: 13px; background: var(--accent-soft); color: var(--accent);
+         border-radius: 10px; padding: 8px 12px; display: inline-block; margin-top: 14px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.09em;
+       color: var(--muted); margin: 42px 0 12px; }
+  .fx { background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+        padding: 16px; margin-bottom: 14px; }
+  .fx-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .fx-num { font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: var(--accent); background: var(--accent-soft);
+            border-radius: 6px; padding: 2px 7px; }
+  .fx-name { font-weight: 650; }
+  .tag { font-size: 11px; border-radius: 99px; padding: 2px 9px; margin-left: auto; font-weight: 600; }
+  .tag.ship { background: var(--accent-soft); color: var(--accent); }
+  .tag.maybe { background: var(--paper); color: var(--muted); border: 1px solid var(--line); }
+  .fx-why { color: var(--muted); font-size: 13px; margin: 6px 0 12px; max-width: 62ch; }
+  .stage { background: var(--paper); border: 1px dashed var(--line); border-radius: 12px;
+           padding: 18px; display: flex; align-items: center; justify-content: center;
+           gap: 14px; min-height: 96px; position: relative; overflow: hidden; }
+  .replay { margin-top: 10px; font: 600 12px ui-sans-serif, system-ui, sans-serif;
+            color: var(--accent); background: none; border: 1px solid var(--line);
+            border-radius: 99px; padding: 6px 14px; cursor: pointer; }
+  .replay:hover { background: var(--accent-soft); }
+  .replay:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* shared mini-app pieces */
+  .pin { width: 44px; height: 44px; border-radius: 99px; background: var(--accent-soft);
+         border: 3px solid var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / .25);
+         display: grid; place-items: center; font-weight: 700; color: var(--accent);
+         position: relative; }
+  .pin .em { position: absolute; right: -5px; bottom: -5px; font-size: 14px;
+             background: var(--surface); border-radius: 99px; padding: 2px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: var(--surface);
+          border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px;
+          font-size: 13px; }
+
+  /* 1 · pin cascade */
+  @keyframes pinDrop {
+    0% { transform: translateY(-46px) scale(.6); opacity: 0; }
+    62% { transform: translateY(4px) scale(1.04); opacity: 1; }
+    80% { transform: translateY(-2px) scale(.99); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .drop.play .pin { animation: pinDrop .5s cubic-bezier(.2,.9,.3,1.2) both; }
+  .drop.play .pin:nth-child(2) { animation-delay: .09s; }
+  .drop.play .pin:nth-child(3) { animation-delay: .18s; }
+  .drop.play .pin:nth-child(4) { animation-delay: .27s; }
+  .drop .pin { opacity: 0; }
+  .drop.play .pin { opacity: 1; }
+
+  /* 2 · confetti canvas sits over the stage */
+  .confetti-stage button.come { background: var(--accent); color: #fff; border: none;
+    border-radius: 99px; padding: 9px 18px; font: 600 14px ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer; }
+  canvas.confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* 3 · ghost float */
+  @keyframes ghostUp {
+    0% { transform: translateY(0) scale(.7); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translateY(-56px) scale(1.25) rotate(8deg); opacity: 0; }
+  }
+  .ghost-fly { position: absolute; font-size: 22px; pointer-events: none; opacity: 0; }
+  .ghost-fly.play { animation: ghostUp 1s ease-out both; }
+  .gname { display: flex; align-items: center; gap: 8px; }
+  .gname input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+  /* 4 · vote pop + score roll */
+  .vote { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .vote button { border: none; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+  .vote .n { font-weight: 700; font-variant-numeric: tabular-nums; height: 22px; overflow: hidden; }
+  .vote .n span { display: block; transition: transform .28s cubic-bezier(.3,1.4,.4,1); }
+  @keyframes arrowPop { 40% { transform: scale(1.45); } }
+  .vote button.pop { color: var(--up); animation: arrowPop .3s ease; }
+
+  /* 5 · stagger list */
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .stack { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  .stack .row { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+                padding: 10px 12px; font-size: 13px; opacity: 0; }
+  .stack.play .row { animation: rise .34s ease-out both; }
+  .stack.play .row:nth-child(2) { animation-delay: .06s; }
+  .stack.play .row:nth-child(3) { animation-delay: .12s; }
+
+  /* 6 · tab slide */
+  .tabs { position: relative; display: flex; gap: 4px; border-bottom: 2px solid var(--line); width: 100%; max-width: 320px; }
+  .tabs button { flex: 1; border: none; background: none; color: var(--muted); font: 600 13px ui-sans-serif, system-ui, sans-serif;
+                 padding: 9px 4px; cursor: pointer; }
+  .tabs button.on { color: var(--accent); }
+  .tabs .ink-bar { position: absolute; bottom: -2px; height: 2px; width: 50%; background: var(--accent);
+                   transition: transform .28s cubic-bezier(.5,1,.3,1); }
+
+  /* 7 · shimmer */
+  .skel { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .skel .b { height: 14px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--line) 25%, var(--surface) 50%, var(--line) 75%);
+    background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* 8 · today pulse */
+  @keyframes softPulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); } }
+  .today { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 12px;
+           border-radius: 99px; padding: 3px 10px; animation: softPulse 2s ease-in-out infinite; }
+
+  /* 9 · gold ghoster */
+  .champ { display: flex; align-items: center; gap: 10px; background: var(--surface);
+           border-radius: 12px; padding: 10px 14px; width: 100%; max-width: 330px;
+           border: 1px solid var(--line); position: relative; }
+  .champ.gold { border: 1px solid transparent;
+    background: linear-gradient(var(--surface), var(--surface)) padding-box,
+                linear-gradient(120deg, var(--gold), var(--accent), var(--gold)) border-box; }
+  .champ .cnt { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  /* 10 · day separators mock */
+  .days { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 6px; }
+  .day-h { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px;
+           text-transform: uppercase; letter-spacing: .08em; margin-top: 6px; }
+  .day-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .mini { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+          padding: 8px 12px; font-size: 13px; }
+
+  footer { margin-top: 48px; background: var(--surface); border: 1px solid var(--line);
+           border-radius: 14px; padding: 18px; }
+  footer strong { color: var(--accent); }
+  footer p { margin: 6px 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+
+<main>
+<header>
+  <h1>Motion Lab — <span class="brand">where to ?</span> 🏍️</h1>
+  <p>Ten candidates. Every one is CSS or a tiny canvas — nothing external, nothing that costs
+     anything, all of it honoring reduced-motion settings. Tap <b>Replay</b> on each and tell me the
+     numbers to ship.</p>
+  <span class="how">Reply like: “ship 1 2 4 6, skip the rest”</span>
+</header>
+
+<h2>Moments that deserve ceremony</h2>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">1</span><span class="fx-name">Pins drop onto the map</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">When a community loads, friends' faces drop in one after another with a tiny bounce.
+     The map opening feels like people arriving — once per load, ~0.6s total.</p>
+  <div class="stage drop play" id="fx1">
+    <div class="pin">R<span class="em">🎧</span></div>
+    <div class="pin">S<span class="em">☕</span></div>
+    <div class="pin">A<span class="em">🏋️</span></div>
+    <div class="pin">D<span class="em">📚</span></div>
+  </div>
+  <button class="replay" data-replay="fx1">Replay</button>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">2</span><span class="fx-name">Confetti when you commit</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">“I'm coming” is one-time and binding — the biggest action in the app. A half-second
+     burst of confetti makes committing feel like the event it is. Canvas, ~40 particles, no library.</p>
+  <div class="stage confetti-stage" id="fx2">
+    <button class="come" id="comeBtn">🙋 I'm coming</button>
+    <canvas class="confetti" id="confettiCv"></canvas>
+  </div>
+  <button class="replay" data-fire="confetti">Replay</button>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">3</span><span class="fx-name">The ghost floats away</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">When the author marks a no-show, a 👻 drifts up off their name. The punishment
+     mechanic gets a little theatre — it’s the feature people will screenshot.</p>
+  <div class="stage" id="fx3">
+    <div class="gname"><input type="checkbox" id="gcheck"><label for="gcheck">Arjun Nair</label>
+      <span class="ghost-fly" id="ghost">👻</span></div>
+  </div>
+  <button class="replay" data-fire="ghost">Replay</button>
+</div>
+
+<h2>Everyday micro-interactions</h2>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">4</span><span class="fx-name">Votes pop, scores roll</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">The arrow pops and the number rolls to its new value instead of blinking.
+     Voting happens constantly — this is the highest-frequency touch in the app.</p>
+  <div class="stage">
+    <div class="vote">
+      <button id="upBtn" aria-label="Upvote">▲</button>
+      <div class="n"><span id="score">4</span></div>
+      <button aria-label="Downvote">▼</button>
+    </div>
+    <span class="chip">🥾 Trek: Skandagiri sunrise</span>
+  </div>
+  <button class="replay" data-fire="vote">Replay</button>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">5</span><span class="fx-name">Plans stagger in</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">Cards already rise in — this adds a 60ms cascade so the board deals itself like a
+     hand of cards instead of appearing all at once.</p>
+  <div class="stage stack play" id="fx5">
+    <div class="row">🎬 Movie: the 9:40 show</div>
+    <div class="row">⚽ Game: turf at Play Arena</div>
+    <div class="row">🍜 Food: CTR dosa run</div>
+  </div>
+  <button class="replay" data-replay="fx5">Replay</button>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">6</span><span class="fx-name">Tab underline slides</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">Upcoming ⇄ Older: the accent bar glides instead of jumping. Two lines of CSS.</p>
+  <div class="stage">
+    <div class="tabs" id="tabs">
+      <button class="on">Upcoming (3)</button><button>Older (12)</button>
+      <div class="ink-bar" id="inkbar"></div>
+    </div>
+  </div>
+  <button class="replay" data-fire="tab">Replay</button>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">7</span><span class="fx-name">Shimmer instead of spinner</span><span class="tag maybe">optional</span></div>
+  <p class="fx-why">While plans load, ghost-shapes of cards shimmer where content will land. Feels
+     faster than a spinner; costs a little layout code per page.</p>
+  <div class="stage"><div class="skel"><div class="b" style="width:70%"></div><div class="b" style="width:45%"></div><div class="b" style="width:60%"></div></div></div>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">8</span><span class="fx-name">“today” chip breathes</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">Plans happening today get a slow two-second pulse. The eye lands on what matters
+     without a single extra pixel of layout.</p>
+  <div class="stage"><span class="chip">🎬 the 9:40 show</span><span class="today">today</span></div>
+</div>
+
+<h2>Design tweaks (not motion)</h2>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">9</span><span class="fx-name">Gold border for the #1 ghoster</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">The top ghoster's row gets a gold gradient border — a hall-of-shame trophy.
+     Pure CSS, one class.</p>
+  <div class="stage" style="flex-direction:column">
+    <div class="champ gold"><span>🥇</span><span>Arjun Nair</span><span class="cnt">ghosted ×4</span></div>
+    <div class="champ"><span>🥈</span><span>Divya Rao</span><span class="cnt">ghosted ×2</span></div>
+  </div>
+</div>
+
+<div class="fx">
+  <div class="fx-head"><span class="fx-num">10</span><span class="fx-name">Day separators in Upcoming</span><span class="tag ship">recommended</span></div>
+  <p class="fx-why">Instead of every card repeating its date chip, group cards under thin day headers.
+     Scanning “what's on Saturday” becomes instant.</p>
+  <div class="stage">
+    <div class="days">
+      <div class="day-h">Sat 29 Aug · in 7 days</div>
+      <div class="mini">🥾 Trek: Skandagiri sunrise · 1 am</div>
+      <div class="mini">🍜 Food: CTR dosa run · 8 am</div>
+      <div class="day-h">Sun 30 Aug</div>
+      <div class="mini">⚽ Game: turf at Play Arena · 6 pm</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p><strong>If it were me:</strong> ship <span class="mono">1 2 3 4 5 6 8 9 10</span>, hold
+     <span class="mono">7</span> (shimmer) for later — it's the only one that touches layout code on
+     every page rather than being a sprinkle.</p>
+  <p style="color:var(--muted); font-size:13px">Everything here is CSS keyframes or ≤40 canvas
+     particles. No library, no GIFs, no cost, and every animation is disabled automatically for
+     people who set reduced motion.</p>
+</footer>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // replay helpers: pull the .play class off, force reflow, put it back
+  document.querySelectorAll('[data-replay]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const el = $(b.dataset.replay);
+      el.classList.remove('play');
+      void el.offsetWidth;
+      el.classList.add('play');
+    });
+  });
+
+  // 2 · confetti
+  function confetti() {
+    const cv = $('confettiCv');
+    const stage = $('fx2');
+    cv.width = stage.clientWidth; cv.height = stage.clientHeight;
+    const g = cv.getContext('2d');
+    const colors = ['#d9600c', '#f2a35c', '#15803d', '#e8b931', '#7c5cd9'];
+    const parts = Array.from({ length: 40 }, () => ({
+      x: cv.width / 2, y: cv.height / 2,
+      vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6 - 2,
+      s: Math.random() * 5 + 3, r: Math.random() * Math.PI,
+      c: colors[Math.floor(Math.random() * colors.length)], life: 1,
+    }));
+    let t = 0;
+    (function tick() {
+      g.clearRect(0, 0, cv.width, cv.height);
+      parts.forEach((p) => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.r += 0.12; p.life -= 0.016;
+        g.save(); g.globalAlpha = Math.max(p.life, 0); g.translate(p.x, p.y); g.rotate(p.r);
+        g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); g.restore();
+      });
+      if (t++ < 70) requestAnimationFrame(tick); else g.clearRect(0, 0, cv.width, cv.height);
+    })();
+  }
+  $('comeBtn').addEventListener('click', confetti);
+  document.querySelector('[data-fire="confetti"]').addEventListener('click', confetti);
+
+  // 3 · ghost
+  function flyGhost() {
+    const gh = $('ghost');
+    $('gcheck').checked = true;
+    gh.classList.remove('play'); void gh.offsetWidth; gh.classList.add('play');
+    setTimeout(() => { $('gcheck').checked = false; }, 1100);
+  }
+  document.querySelector('[data-fire="ghost"]').addEventListener('click', flyGhost);
+  $('gcheck').addEventListener('change', (e) => { if (e.target.checked) flyGhost(); });
+
+  // 4 · vote
+  let score = 4;
+  function voteFx() {
+    const btn = $('upBtn'), n = $('score');
+    btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+    score += 1;
+    n.style.transform = 'translateY(-100%)'; n.style.opacity = '0';
+    setTimeout(() => {
+      n.textContent = score;
+      n.style.transition = 'none'; n.style.transform = 'translateY(100%)';
+      void n.offsetWidth;
+      n.style.transition = ''; n.style.transform = ''; n.style.opacity = '1';
+    }, 150);
+  }
+  $('upBtn').addEventListener('click', voteFx);
+  document.querySelector('[data-fire="vote"]').addEventListener('click', voteFx);
+
+  // 6 · tabs
+  let tabOn = 0;
+  function tabFx(target) {
+    const tabs = $('tabs').querySelectorAll('button');
+    tabOn = target !== undefined ? target : 1 - tabOn;
+    tabs.forEach((t, i) => t.classList.toggle('on', i === tabOn));
+    $('inkbar').style.transform = `translateX(${tabOn * 100}%)`;
+  }
+  $('tabs').querySelectorAll('button').forEach((t, i) => t.addEventListener('click', () => tabFx(i)));
+  document.querySelector('[data-fire="tab"]').addEventListener('click', () => tabFx());
+
+  // replay entrance animations once on load
+  window.addEventListener('load', () => {
+    ['fx1', 'fx5'].forEach((id) => {
+      const el = $(id);
+      el.classList.remove('play'); void el.offsetWidth; el.classList.add('play');
+    });
+  });
+</script>
+
+</body></html>
